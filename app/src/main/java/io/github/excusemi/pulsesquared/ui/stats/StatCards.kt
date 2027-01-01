@@ -97,7 +97,7 @@ private fun Note(text: String) = Text(text, style = MaterialTheme.typography.bod
 
 /** One trend: the label, the period's value and the change against the period before; [needs] in place of a value that cannot be said yet. */
 @Composable
-private fun TrendRow(label: String, value: String?, change: String?, needs: String, same: Boolean) {
+private fun TrendRow(label: String, value: String?, change: String?, needs: String, same: Boolean, column: Boolean = true) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
@@ -106,8 +106,22 @@ private fun TrendRow(label: String, value: String?, change: String?, needs: Stri
         } else {
             Text(value, style = SwType.value)
             val shown = change ?: stringResource(R.string.stats_change_same).takeIf { same }
-            Text(shown.orEmpty(), style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 64.dp))
+            // [column] false: no row of the card has a change, so no room is kept for one and the value is at the edge.
+            if (column) Text(shown.orEmpty(), style = SwType.small, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = CHANGE_WIDTH))
         }
+    }
+}
+
+/** The room a [TrendRow] keeps for its change. */
+private val CHANGE_WIDTH = 64.dp
+
+/** A [StatRow] among [TrendRow]s: with [column] its value stands in the same column as theirs, the change's room left empty. */
+@Composable
+private fun PlainRow(label: String, value: String, column: Boolean) {
+    if (!column) return StatRow(label, value)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { StatRow(label, value) }
+        Spacer(Modifier.width(CHANGE_WIDTH))
     }
 }
 
@@ -275,16 +289,20 @@ fun SleepRhythmCard(nights: List<NightRow>, today: LocalDate, length: Int) {
         SectionLabel(stringResource(R.string.stats_rhythm_title), dot = Sw.colors.sleep)
         val needs = stringResource(R.string.stats_rhythm_needs)
         // The averages over the period, each next to the period before; the usual times once there are enough nights.
-        if (sleep.now != null) TrendRow(stringResource(R.string.stats_rhythm_average), TodayModel.hours(sleep.now.average.roundToInt(), recentWords()), StatText.signed(sleep.difference, "min"), needs, sleep.before != null)
-        if (score.now != null) TrendRow(stringResource(R.string.stats_rhythm_score), "${score.now.average.roundToInt()}", StatText.signed(score.difference, "").let { it?.trim() }, needs, score.before != null)
+        val sleepChange = StatText.signed(sleep.difference, "min")
+        val scoreChange = StatText.signed(score.difference, "")?.trim()
+        // One column of values down the card: room for a change only where a row has one to show.
+        val column = (sleep.now != null && (sleepChange != null || sleep.before != null)) || (score.now != null && (scoreChange != null || score.before != null))
+        if (sleep.now != null) TrendRow(stringResource(R.string.stats_rhythm_average), TodayModel.hours(sleep.now.average.roundToInt(), recentWords()), sleepChange, needs, sleep.before != null, column)
+        if (score.now != null) TrendRow(stringResource(R.string.stats_rhythm_score), "${score.now.average.roundToInt()}", scoreChange, needs, score.before != null, column)
         if (r == null) {
             EmptyLine(needs)
             return@SwCard
         }
-        StatRow(stringResource(R.string.stats_rhythm_bedtime), StatText.clock(r.bedtime, h24, locale))
-        StatRow(stringResource(R.string.stats_rhythm_bedtime_spread), "${r.bedtimeSpread} min")
-        r.wakeTime?.let { StatRow(stringResource(R.string.stats_rhythm_wake), StatText.clock(it, h24, locale)) }
-        r.wakeSpread?.let { StatRow(stringResource(R.string.stats_rhythm_wake_spread), "$it min") }
+        PlainRow(stringResource(R.string.stats_rhythm_bedtime), StatText.clock(r.bedtime, h24, locale), column)
+        PlainRow(stringResource(R.string.stats_rhythm_bedtime_spread), "${r.bedtimeSpread} min", column)
+        r.wakeTime?.let { PlainRow(stringResource(R.string.stats_rhythm_wake), StatText.clock(it, h24, locale), column) }
+        r.wakeSpread?.let { PlainRow(stringResource(R.string.stats_rhythm_wake_spread), "$it min", column) }
         Note(pluralStringResource(R.plurals.stats_rhythm_note, r.nights, r.nights, length))
     }
 }

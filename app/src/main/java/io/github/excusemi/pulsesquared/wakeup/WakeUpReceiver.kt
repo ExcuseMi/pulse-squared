@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.SystemClock
+import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -12,6 +14,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.excusemi.pulsesquared.log.AppLog
 import io.github.excusemi.pulsesquared.log.LogSource
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -135,6 +138,42 @@ class WakeUpReplanWorker(context: Context, params: WorkerParameters) : Coroutine
             val request = OneTimeWorkRequestBuilder<WakeUpReplanWorker>()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) request.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             WorkManager.getInstance(context).enqueueUniqueWork("wake-up-replan", ExistingWorkPolicy.REPLACE, request.build())
+        }
+    }
+}
+
+/**
+ * Just after a phone restart or an app update Android can refuse exact alarms until the app is back on its battery
+ * exception list, and it tells no one when it is. The wake-up was set inexact then (up to an hour late): this plans it
+ * again after 1 minute, then after 1, 2, 3 ... more, until it is exact or [SPAN_MS] is over. Later the half-hourly check does.
+ */
+class ExactAgainWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = try {
+        val late = WakeUpRuntime.replan(applicationContext, why = "exact alarms tried again", watch = false) is WakeUpScheduler.Result.NotAllowed
+        if (late && soon(applicationContext)) Result.retry() else Result.success()
+    } catch (e: Exception) {
+        Timber.w(e, "Wake-up: exact alarm not tried again")
+        Result.success()
+    }
+
+    companion object {
+        const val WORK = "wake-up-exact-again"
+        const val SPAN_MS = 15 * 60_000L
+
+        /** The phone started or the app was updated less than [SPAN_MS] ago. */
+        fun soon(context: Context): Boolean = soon(
+            SystemClock.elapsedRealtime(), System.currentTimeMillis(),
+            runCatching { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime }.getOrDefault(0L),
+        )
+
+        internal fun soon(sinceBoot: Long, now: Long, updated: Long): Boolean = sinceBoot in 0 until SPAN_MS || now - updated in 0 until SPAN_MS
+
+        /** KEEP: a planning made by the work itself, or by another cause meanwhile, does not start it over. */
+        fun enqueue(context: Context) {
+            runCatching {
+                WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<ExactAgainWorker>()
+                    .setInitialDelay(1, TimeUnit.MINUTES).setBackoffCriteria(BackoffPolicy.LINEAR, 1, TimeUnit.MINUTES).build())
+            }.onFailure { Timber.w(it, "Wake-up: no second try for the exact alarm") }
         }
     }
 }

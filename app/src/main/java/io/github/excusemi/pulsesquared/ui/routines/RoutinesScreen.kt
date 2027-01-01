@@ -80,7 +80,7 @@ const val HOLIDAY_LINE_TAG = "holiday-line"
 
 /**
  * The Routines tab: the routines and the ideas only, everything of it for the watch that is open (the choice at the
- * top). Notifications and Alert patterns are on the Watch tab; Places, Connections and Plugins in App settings.
+ * top). Notifications and Alerts are on the Watch tab; Places, Connections and Plugins in App settings.
  */
 @Composable
 fun RoutinesScreen(

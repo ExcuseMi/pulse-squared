@@ -29,7 +29,7 @@ class LcdScreenTest {
     @Test fun eachFamilyHasItsFace() {
         assertEquals(LcdLayout.TIDE, LcdLayout.of("GBX-H5600"))
         assertEquals(LcdLayout.TIDE, LcdLayout.of(null))
-        listOf("DW-H5600", "DW-GH5600", "GM-H5600").forEach { assertEquals(it, LcdLayout.PLAIN, LcdLayout.of(it)) }
+        listOf("DW-H5600", "GM-H5600").forEach { assertEquals(it, LcdLayout.PLAIN, LcdLayout.of(it)) }
         // Only the plain face shows seconds.
         assertNull(LcdScreens.seconds(LcdLayout.TIDE, evening))
         val s = LcdScreens.seconds(LcdLayout.PLAIN, evening)!!

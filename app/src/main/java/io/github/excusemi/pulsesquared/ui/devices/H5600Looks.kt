@@ -8,18 +8,18 @@ import androidx.compose.ui.graphics.Color
  * grey resin. The colour versions themselves come from the definitions' variants.
  */
 object H5600Looks {
-    /** Grey resin, a light LCD: no colour of any one version. */
+    /** Grey resin, the family's inverted LCD: no colour of any one version. */
     val Neutral = WatchColors(
         case = Color(0xFF2E2F33), bezel = Color(0xFF55575C), band = Color(0xFF45474C),
-        dial = Color(0xFFB9BDB2), accent = Color(0xFF8C8E94), button = Color(0xFF9A9CA0),
-        digits = Color(0xFF1A1B18), outline = Color(0xFF5A5A62),
+        dial = Color(0xFF17181A), accent = Color(0xFF8C8E94), button = Color(0xFF9A9CA0),
+        digits = Color(0xFFE3E4E0), outline = Color(0xFF5A5A62),
     )
 
     /** Grey resin under a steel bezel. */
     val NeutralMetal = Neutral.copy(bezel = Color(0xFFA8ABB0), metalBezel = true)
 
     /** The family names. */
-    val FAMILIES = listOf("DW-GH5600", "GBX-H5600", "DW-H5600", "GM-H5600")
+    val FAMILIES = listOf("GBX-H5600", "DW-H5600", "GM-H5600")
 
     /** The family of [name] ("CASIO GBX-H5600", "GBX-H5600KI-5"); null outside the H5600 family. */
     fun family(name: String?): String? {

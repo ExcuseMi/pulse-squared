@@ -16,7 +16,8 @@ import java.time.LocalTime
  * offset changed (and when the person asks); "no time was sent to this watch yet" waits until the night is read
  * ([io.github.excusemi.pulsesquared.time.NightTime], asked by every time path). The window is the union of the night
  * window (night_start to night_end) and the usual bedtime to wake-up (bedtime to wake_time), as read last; 22:00 to
- * 09:30 when neither is known. An automatic write inside it is refused, not kept for later
+ * 09:30 when neither is known. Where the automatic sleep hours placed the watch's block early, the window starts at
+ * the usual bedtime instead ([current], [ownNight]): the evening before it is not the night. An automatic write inside it is refused, not kept for later
  * ([io.github.excusemi.pulsesquared.catalog.NightRefusals]): checked where a write runs
  * ([io.github.excusemi.pulsesquared.catalog.CatalogStore.writeForApp], a plugin's write when asked and when the
  * scheduler carries it out, the app's waiting changes when the queue sends them). The person's own change in the app
@@ -272,6 +273,7 @@ object NightGuard {
         clock = systemClock
         date = systemDate
         known = ::fromContext
+        ownNight = { null }
         guarded = setOf(SETTING)
         log = {}
         allowedLogged.clear()
@@ -290,10 +292,49 @@ object NightGuard {
 
     fun minuteNow(): Int = clock().let { it.hour * 60 + it.minute }
 
-    /** The window now, from the settings read last, [values] (a screen's own) over them. */
+    /**
+     * The app's own night now: the hours the watch has, from the settings read last, [values] (a screen's own) over
+     * them; where the automatic sleep hours placed the watch's block early ([ownNight]), from the usual bedtime on.
+     * The quiet night, the guard, the asleep rules and the Night time condition all go by this.
+     */
     fun current(values: Map<String, Any?> = emptyMap(), watch: String? = null): List<Span> {
         val last = runCatching { known(watch) }.getOrDefault(emptyMap())
-        return window(last + values.filterValues { it != null })
+        return window(owned(last + values.filterValues { it != null }, runCatching { ownNight(watchOf(watch).ifBlank { null }) }.getOrNull()))
+    }
+
+    /** The hours the watch itself has (its sleep recording hours and usual times), as read last: what it records and mutes in. */
+    fun watchWindow(values: Map<String, Any?> = emptyMap(), watch: String? = null): List<Span> =
+        window(runCatching { known(watch) }.getOrDefault(emptyMap()) + values.filterValues { it != null })
+
+    /**
+     * The automatic sleep hours' block on a watch, [start] to [end], minutes of the day, and where the app's own night
+     * starts inside it ([own], the usual bedtime minus its margin); [near]: the watch's hours count as the block's when
+     * each is less than this many minutes off (a smaller difference is not written).
+     */
+    data class Own(val start: Int, val end: Int, val own: Int, val near: Int = 15)
+
+    /**
+     * The block the automatic sleep hours placed on the watch with key [it] (null: the screens' watch) when it starts
+     * before the app's own night; null: none, the app's night is the watch's hours. Set by the app.
+     */
+    @Volatile var ownNight: (String?) -> Own? = { null }
+
+    /**
+     * [values] with the start of each pair (the night window, the usual times) that holds the block of [own] moved to
+     * the own night's start. Hours set by hand or moved by anything else are not the block's and stay as they are.
+     */
+    internal fun owned(values: Map<String, Any?>, own: Own?): Map<String, Any?> {
+        if (own == null) return values
+        fun near(v: Any?, m: Int): Boolean = HhMm.minutes(v as? String)?.let { Math.abs(it - m).let { d -> minOf(d, DAY - d) } < own.near } == true
+        val out = HashMap(values)
+        for ((s, e) in listOf("night_start" to "night_end", "bedtime" to "wake_time")) {
+            if (!near(values[s], own.start) || !near(values[e], own.end)) continue
+            // Inside the hours the watch has, after their start.
+            val start = HhMm.minutes(values[s] as String)!!
+            val end = HhMm.minutes(values[e] as String)!!
+            if ((own.own - start + DAY) % DAY < (end - start + DAY) % DAY) out[s] = HhMm.of(own.own)
+        }
+        return out
     }
 
     /** The night window's own settings (0x13): the one write that moves its start in the evening ([permitEarlyStart]). */
@@ -339,7 +380,7 @@ object NightGuard {
         if (System.currentTimeMillis() > until || keys.isEmpty() || !NIGHT.containsAll(keys)) return false
         val w = watch?.ifBlank { null }
         if (quiet(w)?.by != Side.PHONE) return false
-        return startOf(dateTimeNow(), current(watch = w)) == null
+        return startOf(dateTimeNow(), watchWindow(watch = w)) == null
     }
 
     /**
@@ -565,10 +606,13 @@ object NightGuard {
 
     private val KEYS = listOf("night_start", "night_end", "bedtime", "wake_time")
 
+    /** The watch meant by [of]: itself, or for null the connected one; blank when there is none. */
+    private fun watchOf(of: String?): String = of ?: runCatching { io.github.excusemi.pulsesquared.watch.CurrentWatch.key() }.getOrDefault("")
+
     /** From the event context: the settings of the watch with key [of] (null: the connected one), else those of the watch seen last. */
     private fun fromContext(of: String?): Map<String, Any?> {
         val entries = io.github.excusemi.pulsesquared.events.Events.context.value.entries.values
-        val watch = of ?: runCatching { io.github.excusemi.pulsesquared.watch.CurrentWatch.key() }.getOrDefault("")
+        val watch = watchOf(of)
         val names = KEYS.associateBy { io.github.excusemi.pulsesquared.plugin.api.ContextNames.setting(it) }
         val mine = entries.filter { it.name in names && it.scope == io.github.excusemi.pulsesquared.plugin.api.ContextScope.WATCH }
         val pick = mine.filter { watch.isNotBlank() && it.watch == watch }.ifEmpty { mine }

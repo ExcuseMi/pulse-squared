@@ -64,9 +64,46 @@ class BuiltinWiringTest {
         NtfyRunner.startThread = { name, _ -> started += name }
         NtfyRunner.submit = { _, key, m -> submitted += key to m }
         NtfyRunner.log = {}
+        NtfyRunner.routineWants = { _, _ -> true }
     }
 
-    @After fun tearDown() { NtfyRunner.resetForTest(); clean() }
+    private val realWants = NtfyRunner.routineWants
+
+    @After fun tearDown() {
+        NtfyRunner.resetForTest(); NtfyRunner.routineWants = realWants
+        io.github.excusemi.pulsesquared.providers.core.FactUse.resetForTest()
+        clean()
+    }
+
+    /** Review 01-01 routines 3: only routines take ntfy's messages; without one that waits, no job, no request, no stream. */
+    @Test fun aSubscriptionNoRoutineWaitsForCostsNothingAndStartsAtOnce() {
+        NtfyRunner.routineWants = { _, _ -> false }
+        NtfyRunner.install(context)
+        NtfyRunner.add(context, listOf(owner))
+        assertFalse(NtfyRunner.pollWanted(context))
+        NtfyRunner.serviceUp(context, "link-foreground-service")
+        assertTrue("no stream", started.isEmpty())
+        val now = System.currentTimeMillis() / 1000
+        transport.body = """{"id":"m1","time":${now - 60},"event":"message","topic":"pulse-squared","message":"before"}"""
+        NtfyRunner.poll(context)
+        assertTrue("no request", transport.urls.isEmpty())
+        // A routine on it is turned on: the stream and the poll at once.
+        NtfyRunner.routineWants = { _, id -> id == "s1" }
+        io.github.excusemi.pulsesquared.providers.core.FactUse.changed(context)
+        assertEquals(listOf("ntfy-s1"), started)
+        assertTrue(NtfyRunner.pollWanted(context))
+        NtfyRunner.poll(context)
+        assertEquals(1, transport.urls.size)
+        assertTrue("what came while nobody waited is not handed on", submitted.isEmpty())
+        transport.body += "\n" + """{"id":"m2","time":${now + 60},"event":"message","topic":"pulse-squared","message":"after"}"""
+        NtfyRunner.poll(context)
+        assertEquals(listOf("m2"), submitted.map { it.second.key })
+        // Turned off again: the stream stops.
+        NtfyRunner.routineWants = { _, _ -> false }
+        io.github.excusemi.pulsesquared.providers.core.FactUse.changed(context)
+        assertTrue(NtfyRunner.streaming().isEmpty())
+        NtfyRunner.serviceDown(context, "link-foreground-service")
+    }
 
     private val owner = NtfySubscription("s1", "pulse-squared", "https://ntfy.example.org", token = "tk_AbCdEf0123456789AbCdEf012345", instant = true, createdAtSec = 1)
 

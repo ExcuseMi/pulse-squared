@@ -45,7 +45,7 @@ class SetupApply(
                         st.save(st.all.value.filter { it.id != c.replaces && it.id != r.id } + r)
                     }
                     is SetupChange.AlertPatterns -> io.github.excusemi.pulsesquared.notifications.BuzzPatterns(rec).let { b ->
-                        c.dnd.forEach { (id, to) -> b.setDnd(id, to) }
+                        c.dnd?.let(b::setDnd)
                         c.vibrateOnly?.let(b::setVibrateOnlyInDnd)
                     }
                 }

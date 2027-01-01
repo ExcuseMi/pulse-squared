@@ -114,7 +114,7 @@ object LcdSun {
 
 /**
  * Which screen a watch family's LCD shows: the 3586's tide graph face (GBX-H5600), or the plain time screen of the
- * 3516 (DW-H5600; the DW-GH5600 and GM-H5600 have no guide here and show the same).
+ * 3516 (DW-H5600; the GM-H5600 shows the same).
  */
 enum class LcdLayout {
     TIDE, PLAIN;
@@ -125,7 +125,7 @@ enum class LcdLayout {
     companion object {
         /** By [H5600Looks.family]; null (no model known) shows the tide face. */
         fun of(family: String?): LcdLayout = when (family) {
-            "DW-H5600", "DW-GH5600", "GM-H5600" -> PLAIN
+            "DW-H5600", "GM-H5600" -> PLAIN
             else -> TIDE
         }
     }

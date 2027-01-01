@@ -17,9 +17,12 @@ class TestNotificationFormTest {
         val n = form.build()
         assertEquals(NotificationType.EMAIL, n.type)
         assertEquals("20261201T083005", n.timestamp)
-        assertEquals("App", n.app)
-        assertEquals("Title", n.title)
-        assertEquals("Text", n.text)
+        // The title on the watch's first line, the text on its second; nothing is left for the detail view.
+        assertEquals(listOf("Title", "Text", ""), listOf(n.app, n.title, n.text))
+        // Sent with its type in words: each in a field of its own; the text on the second line when there is no title.
+        assertEquals(listOf("Title", "Email", "Text"), form.copy(typeName = "Email").build().let { listOf(it.app, it.title, it.text) })
+        assertEquals(listOf("Text", "08:30", ""), form.copy(typeName = "Email", title = " ").build().let { listOf(it.app, it.title, it.text) })
+        assertEquals(listOf("App", "08:30"), form.copy(title = "", text = "").build().let { listOf(it.app, it.title) })
         assertEquals("Short", n.shortText)
         assertNull(form.problem)
     }
@@ -60,7 +63,7 @@ class TestNotificationFormTest {
     @Test
     fun theLogLineHasTheTypeAndOutcomeButNoText() {
         assertEquals("Test notification (EMAIL, pattern normal): sent", TestNotificationForm.logLine(NotificationType.EMAIL, TestResult.Sent))
-        assertEquals("Test notification (EMAIL, pattern own): sent", TestNotificationForm.logLine(NotificationType.EMAIL, TestResult.Sent, "own:ab12"))
+        assertEquals("Test notification (EMAIL, pattern normal): sent", TestNotificationForm.logLine(NotificationType.EMAIL, TestResult.Sent, "own:ab12"))
         assertEquals("normal", form.pattern)
         assertEquals("Test notification (MESSAGE, pattern normal): not delivered (the write to the watch failed)",
             TestNotificationForm.logLine(NotificationType.MESSAGE, TestResult.of(NotificationSender.Outcome.WRITE_FAILED)))

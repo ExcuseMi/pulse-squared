@@ -15,16 +15,18 @@ import io.github.excusemi.pulsesquared.catalog.VariantColors
 import io.github.excusemi.pulsesquared.catalog.WatchVariants
 import io.github.excusemi.pulsesquared.watch.WatchModelAndroid
 
-/** The drawing's colours for a variant of the definitions; the buttons, digits and outline follow from them. */
+/** The drawing's colours for a variant of the definitions; the buttons, digits and outline follow from them, the frame line is the accent unless given. */
 fun WatchColors.Companion.of(v: VariantColors): WatchColors {
     fun c(hex: String, fallback: Color) = WatchVariants.rgb(hex)?.let { Color(0xFF000000 or it.toLong()) } ?: fallback
     val case = c(v.case, Earth.case)
     val dial = c(v.dial, Earth.dial)
+    val accent = c(v.accent, Earth.accent)
     return WatchColors(
         case = case, bezel = c(v.bezel, Earth.bezel), band = c(v.band, Earth.band), dial = dial,
-        accent = c(v.accent, Earth.accent), button = lerp(case, Color(0xFF9B968F), 0.7f),
-        digits = lerp(dial, Color(0xFF141414), 0.85f), outline = lerp(case, Color(0xFF5A5A62), 0.5f),
-        metalBezel = v.metalBezel,
+        accent = accent, button = lerp(case, Color(0xFF9B968F), 0.7f),
+        // An inverted display (dark dial) has light digits.
+        digits = ink(dial), outline = lerp(case, Color(0xFF5A5A62), 0.5f),
+        metalBezel = v.metalBezel, frame = c(v.frame, accent), roundFrame = v.roundFrame,
     )
 }
 

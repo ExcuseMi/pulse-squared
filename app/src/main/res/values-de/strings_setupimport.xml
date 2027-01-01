@@ -16,6 +16,7 @@
  <string name="si_line_sets">Legt fest: %1$s</string>
  <string name="si_on">Ein</string>
  <string name="si_starts_off">Startet ausgeschaltet</string>
+ <string name="si_sends_out">Sendet etwas nach außerhalb des Telefons</string>
  <string name="si_off">Aus</string>
  <string name="si_skipped">Übersprungen</string>
  <string name="si_part_place">Ort %1$d</string>

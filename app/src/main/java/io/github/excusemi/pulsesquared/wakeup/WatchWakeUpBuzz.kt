@@ -3,27 +3,128 @@ package io.github.excusemi.pulsesquared.wakeup
 import io.github.excusemi.pulsesquared.plugins.PluginHub
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlin.coroutines.coroutineContext
 
 /**
  * Makes the watch buzz (a call alert: the watch's buzz, no beep). [ring]: while the phone rings, at the strongest round
- * from the start (the watch is the signal that goes on while the phone is hushed). [rising]: the wake-up at its time, stronger each round ([round]): more buzzes, shorter pauses. Each buzz
- * waits for the one before to be delivered, so a slow link never gets a burst. Nothing is sent while no watch is
- * connected; it stops when cancelled.
+ * from the start (the watch is the signal that goes on while the phone is hushed). [rising]: the wake-up at its time.
+ * Short buzzes get stronger each round ([round]): more buzzes, shorter pauses; as rings ([WakeUpRings]) every round is
+ * a full ring from the first on. Each buzz waits for the one before to be delivered, so a slow link never gets a
+ * burst. Nothing is sent while no watch is connected; it stops when cancelled.
  */
-class WatchWakeUpBuzz(private val sendIfConnected: suspend () -> Unit, private val finish: suspend () -> Unit = {}) {
-    suspend fun ring() = rising(from = STRONGEST)
+class WatchWakeUpBuzz(
+    private val sendIfConnected: suspend () -> Unit,
+    private val finish: suspend () -> Unit = {},
+    /** The rounds as rings ([WakeUpRings]) where the watch can; null: short buzzes only. Asked for with [rising]'s and [ring]'s `rings`. */
+    private val rings: WakeUpRings.Way? = null,
+) {
+    /** [rings]: as rings where the watch can ([WakeUpRings]), else and without them the short buzzes. */
+    suspend fun ring(rings: Boolean = false) = rising(from = STRONGEST, rings = rings)
 
-    suspend fun rising(from: Int = 0) = finishing {
+    suspend fun rising(from: Int = 0, rings: Boolean = false) {
+        val way = this.rings?.takeIf { rings } ?: return finishing { short(from) }
+        active.incrementAndGet()
+        // [WakeUpRings.Way.after] once this one does not count as ringing any more, however long its end took.
+        try { finishing({ way.end() }) { ringing(way, from) } } finally { active.decrementAndGet(); runCatching { way.after() } }
+    }
+
+    /** The short buzzes: round after round, each buzz a line in the watch's list. */
+    private suspend fun short(from: Int) {
         var n = from
-        while (coroutineContext.isActive) {
-            val r = round(n++)
-            repeat(r.buzzes) { i ->
-                runCatching { sendIfConnected() }
-                if (i < r.buzzes - 1) delay(GAP_MS)
-            }
-            delay(r.pauseMs)
+        while (coroutineContext.isActive) shortRound(n++)
+    }
+
+    private suspend fun shortRound(n: Int) {
+        val r = round(n)
+        repeat(r.buzzes) { i ->
+            runCatching { sendIfConnected() }
+            if (i < r.buzzes - 1) delay(GAP_MS)
         }
+        delay(r.pauseMs)
+    }
+
+    /**
+     * Round after round on the clock, whatever the watch did with the one before (a button there ends the running ring
+     * only). A round rings when every watch can now ([WakeUpRings.Way.shortWhy]) and its call went out; else it is the
+     * round of the short buzzes of this moment, at once: on a link just set up, with the watch away, after a failed
+     * write, and when the link goes or a new one comes while a ring or its pause runs ([calm]).
+     * [at]: where the short buzzes would be now, from the alarm's start (the writes' own time not counted, as for them).
+     */
+    private suspend fun ringing(way: WakeUpRings.Way, from: Int) {
+        var at = WakeUpRings.shortStartMs(from)
+        var said: String? = ""
+        while (coroutineContext.isActive) {
+            val why = why(way)
+            if (why != said) { said = why; runCatching { way.log(WakeUpRings.wayLine("wake-up", why)) } }
+            val rang = if (why != null) Rang(0, whole = false) else ringRound(way)
+            at += rang.ms
+            if (!rang.whole) {
+                if (why == null) {
+                    val now = why(way)
+                    said = now
+                    runCatching { way.log(if (now != null) WakeUpRings.wayLine("wake-up", now) else "Buzz pattern wake-up: the call was not written, this round is short buzzes") }
+                    if (now == null) said = ""
+                }
+                val short = WakeUpRings.shortRoundAt(at)
+                shortRound(short)
+                at += WakeUpRings.shortRoundMs(short)
+            }
+        }
+    }
+
+    private fun why(way: WakeUpRings.Way): String? = runCatching { way.shortWhy() }.getOrElse { "the watch's state could not be read" }
+
+    /** What came of a ring's round: how long it took, and whether it ran [whole] (else the short round of the moment follows at once). */
+    private class Rang(val ms: Long, val whole: Boolean)
+
+    /** [block]'s outcome, false when it failed; a stop of the alarm goes through. */
+    private suspend fun written(block: suspend () -> Boolean): Boolean = try {
+        block()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
+    }
+
+    /**
+     * Waits [ms] in steps of [WakeUpRings.WATCH_MS], asking after each whether the watches can still ring: the link
+     * went, or a new one came (its list and the ring are gone with the old one). How long it waited when they cannot; null: all of it.
+     */
+    private suspend fun calm(way: WakeUpRings.Way, ms: Long): Long? {
+        var waited = 0L
+        while (waited < ms) {
+            val step = minOf(WakeUpRings.WATCH_MS, ms - waited)
+            delay(step)
+            waited += step
+            if (waited < ms && why(way) != null) return waited
+        }
+        return null
+    }
+
+    /**
+     * One ring: the call, the delete at its length, the pause. Not [Rang.whole]: the call was not written, it went out
+     * on a link that is not calm (it waited for a new link: silent there once), or the link changed during the ring or
+     * the pause; what went out is deleted then. A call that was written and that the watch does not ring for is not
+     * seen here: the next ring follows on the clock.
+     */
+    private suspend fun ringRound(way: WakeUpRings.Way): Rang {
+        // Asked again behind the write: it may have waited, for a new link too.
+        if (!written { way.add() } || why(way) != null) {
+            // What did go out (another watch, a write whose outcome is not known) does not ring on under the short buzzes.
+            written { way.cut(); true }
+            return Rang(0, whole = false)
+        }
+        val rangFor = calm(way, WakeUpRings.RING_MS)
+        written { way.cut(); true }
+        if (rangFor != null) return Rang(rangFor, whole = false)
+        val pausedFor = calm(way, WakeUpRings.PAUSE_MS)
+        if (pausedFor != null) {
+            // A delete of the ring that did not go out is tried again.
+            written { way.cut(); true }
+            return Rang(WakeUpRings.RING_MS + pausedFor, whole = false)
+        }
+        return Rang(WakeUpRings.RING_MS + WakeUpRings.PAUSE_MS, whole = true)
     }
 
     /** One buzz; the watch keeps the entry on screen until this is cancelled. */
@@ -32,9 +133,9 @@ class WatchWakeUpBuzz(private val sendIfConnected: suspend () -> Unit, private v
         kotlinx.coroutines.awaitCancellation()
     }
 
-    /** Runs [block], then always [finish] (also when cancelled: the alarm stopped), so the watch's entry goes. */
-    private suspend fun finishing(block: suspend () -> Unit) {
-        try { block() } finally { kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { runCatching { finish() } } }
+    /** Runs [block], then always [finish] (also when cancelled: the alarm stopped), so the watch's entry goes; [first] before it (the rings' deletes). */
+    private suspend fun finishing(first: suspend () -> Unit = {}, block: suspend () -> Unit) {
+        try { block() } finally { kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { runCatching { first() }; runCatching { finish() } } }
     }
 
     /** [n] buzzes in a row, [GAP_MS] apart, then done: a short pattern (the heart rate zone alerts). */
@@ -71,14 +172,16 @@ class WatchWakeUpBuzz(private val sendIfConnected: suspend () -> Unit, private v
         }
 
         /**
-         * The buzz on each connected always-connected watch with its wake-up buzz on. One wake-up is ONE entry on each
+         * The buzz on each connected always-connected watch with its wake-up buzz on. One wake-up is one id on each
          * watch: every buzz sends the same notification id again (the watch buzzes on each update, checked on a
-         * GBX-H5600 with Remote help's buzz test), and the entry is deleted when the buzzing ends. Before, every buzz was
-         * a new notification, about a hundred per alarm, pushing the person's notifications out of the watch's list.
+         * GBX-H5600 with Remote help's buzz test), which is deleted when the buzzing ends: that marks it read. Each buzz is
+         * still a line of its own in the watch's list, and no command of ours takes one out (measured 12-31).
          * [onShown]: a buzz's text reached every one of those watches (at least one).
          */
-        fun using(hub: PluginHub, title: String, text: String, reason: String = PluginHub.WAKE_UP_BUZZ, onShown: () -> Unit = {}): WatchWakeUpBuzz {
+        fun using(hub: PluginHub, title: String, text: String, reason: String = PluginHub.WAKE_UP_BUZZ, rings: Pair<String, String>? = null, onShown: () -> Unit = {}): WatchWakeUpBuzz {
             val ids = java.util.concurrent.ConcurrentHashMap<String, Int>()
+            // The wake-up's lines in the watch's list are counted where the build has the rings: the kept messages go back after them.
+            val counted = rings != null && io.github.excusemi.pulsesquared.flavor.Flavor.WAKE_UP_RINGS
             return WatchWakeUpBuzz(
                 sendIfConnected = {
                     var tried = 0
@@ -88,7 +191,7 @@ class WatchWakeUpBuzz(private val sendIfConnected: suspend () -> Unit, private v
                         if (io.github.excusemi.pulsesquared.watch.PerWatch.featureOn(hub.context, address, "wake_up_buzz")) {
                             val id = ids.getOrPut(address) { org.avmedia.gshockapi.NotificationIds.next() }
                             tried++
-                            if (hub.buzzWatch(address, id, title, text, reason)) sent++
+                            if (hub.buzzWatch(address, id, title, text, reason)) { sent++; if (counted) WakeUpLinks.line(address) }
                         }
                     }
                     if (sent > 0 && sent == tried) onShown()
@@ -101,7 +204,73 @@ class WatchWakeUpBuzz(private val sendIfConnected: suspend () -> Unit, private v
                             "${reason.replaceFirstChar { it.uppercase() }} on ${io.github.excusemi.pulsesquared.session.WatchLabel.of(address)} ended: its one entry (id $id) ${if (ok) "deleted" else "not deleted (the watch was away)"}")
                     }
                 },
+                // A build without the rings is the short buzzes as they were: no state read and no line of the rings.
+                rings = rings?.takeIf { io.github.excusemi.pulsesquared.flavor.Flavor.WAKE_UP_RINGS }?.let { (line1, line2) -> ringsOn(hub, line1, line2) },
             )
+        }
+
+        /**
+         * The rings of one wake-up on the watches ([WakeUpRings.Way]): every call has an id of its own, so a late delete
+         * never ends a later ring, with [line1] as its app and [line2] as its title and text (the watch's pop-up shows
+         * the app, then the start of the title; one write). Never kept for sending again.
+         */
+        private fun ringsOn(hub: PluginHub, line1: String, line2: String): WakeUpRings.Way {
+            fun log(line: String) = io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, line)
+            fun label(address: String) = io.github.excusemi.pulsesquared.session.WatchLabel.of(address) ?: address
+            fun targets() = io.github.excusemi.pulsesquared.watch.PerWatch.live().filter { io.github.excusemi.pulsesquared.watch.PerWatch.featureOn(hub.context, it, "wake_up_buzz") }
+            val calls = WakeUpRings.Calls(
+                targets = ::targets,
+                ring = { address, id -> hub.ringWatch(address, id, line1, line2) },
+                delete = { address, id -> hub.deleteBuzz(address, id) },
+                gone = { address, id -> io.github.excusemi.pulsesquared.catalog.OwnAlerts.shared.ended(address, id) },
+            )
+            return WakeUpRings.Way(
+                shortWhy = {
+                    val on = targets()
+                    if (on.isEmpty()) "no watch to ring is connected" else on.firstNotNullOfOrNull { address ->
+                        val watch = io.github.excusemi.pulsesquared.watch.WatchIds.of(address)
+                        WakeUpRings.shortWhy(
+                            on = io.github.excusemi.pulsesquared.flavor.Flavor.WAKE_UP_RINGS,
+                            model = io.github.excusemi.pulsesquared.watch.WatchModels.familyName(io.github.excusemi.pulsesquared.data.repository.Watches.nameOf(address)),
+                            callVibration = io.github.excusemi.pulsesquared.watchreset.WatchResets.callVibration(watch),
+                            setupOver = io.github.excusemi.pulsesquared.data.repository.Watches.of(address)?.setupOver == true,
+                            calmForMs = WakeUpLinks.calmForMs(address),
+                        )?.let { if (on.size > 1) "$it (${label(address)})" else it }
+                    }
+                },
+                add = calls::add,
+                cut = calls::cut,
+                end = { calls.endLine(calls.end())?.let(::log) },
+                after = { putBackAfter(targets()) },
+                log = ::log,
+            )
+        }
+
+        /** The alarms that ring now ([rising] with rings): the kept messages go back after the last of them. */
+        private val active = java.util.concurrent.atomic.AtomicInteger(0)
+
+        /** An alarm rings now ([rising] with rings), in a ring or in the pause between two: a routine's Ring does not start over it. */
+        fun ringing(): Boolean = active.get() > 0
+
+        /** Whether the kept messages go back now, [WakeUpRings.PUT_BACK_AFTER_MS] after an alarm's end: not while another one rings ([ringing] of them). Pure. */
+        internal fun putsBack(ringing: Int, lines: List<Long>): Boolean = ringing <= 0 && lines.isNotEmpty()
+
+        private val putBackScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+
+        /**
+         * [WakeUpRings.PUT_BACK_AFTER_MS] after an alarm's last delete the kept messages its lines pushed out of the
+         * list of [watches] go back, silent and marked read; not while another alarm rings by then (the phone took
+         * over, the next alarm): that one's end does it.
+         */
+        private fun putBackAfter(watches: List<String>) {
+            watches.forEach { address ->
+                putBackScope.launch {
+                    delay(WakeUpRings.PUT_BACK_AFTER_MS)
+                    val lines = WakeUpLinks.lines(address)
+                    if (!putsBack(active.get(), lines)) return@launch
+                    runCatching { io.github.excusemi.pulsesquared.notifications.WatchNotifications.forWatch(address)?.putBackPushedOut(lines) }
+                }
+            }
         }
     }
 }

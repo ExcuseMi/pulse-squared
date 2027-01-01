@@ -23,6 +23,9 @@ import org.avmedia.gshockapi.io.TideSettingCodec
 /** True when the library has a driver for the connected watch: its coded settings are the driver's (the H5600 family). */
 fun hasSettingsDriver(): Boolean = SettingsSeam.hasDriver(io.github.excusemi.pulsesquared.data.repository.Watches.name())
 
+/** A read its busy watch kept back ([WatchSettingsAccess.keptBack]): no fault of the watch or its link. */
+class ReadKeptBack(why: String) : IllegalStateException(why)
+
 /**
  * Reads and writes watch settings for the Watch face and Watch health settings screens.
  * Every write goes through [SafeSettingWrite] (read, change only the decoded fields, write, read back).
@@ -141,6 +144,13 @@ class WatchSettingsAccess @Inject constructor() {
     /** The plain-words reasons for the failed reads of [codes], each through [words] (English as kept), or null when none was recorded. */
     fun explain(vararg codes: Int, words: (String) -> String = { it }): String? =
         codes.toList().mapNotNull { c -> problems[c]?.let { "0x%02X: %s".format(c, words(it)) } }.joinToString(" ").ifEmpty { null }
+
+    /**
+     * Why a busy watch kept back the reads of [codes], asked in this order: it measures, or its health transfer did not
+     * end in time. Null when the first read that failed failed for another reason, or none did.
+     */
+    fun keptBack(vararg codes: Int): String? =
+        codes.toList().firstNotNullOfOrNull { problems[it] }?.takeIf { it == org.avmedia.gshockapi.io.WatchQuiet.BUSY || it == SettingReasons.READ_BUSY }
 
     /** The request bytes for [code]: 0x3D is read as `3D 30` and never bare; every other code is the code alone. */
     fun requestFor(code: Int): ByteArray = LinkRawSettings.requestFor(code)

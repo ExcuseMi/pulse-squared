@@ -15,6 +15,7 @@
     <string name="si_line_sets">Zet %1$s</string>
     <string name="si_on">Aan</string>
     <string name="si_starts_off">Begint uit</string>
+    <string name="si_sends_out">Stuurt iets naar buiten de telefoon</string>
     <string name="si_off">Uit</string>
     <string name="si_skipped">Overgeslagen</string>
     <string name="si_part_place">Plaats %1$d</string>

@@ -251,7 +251,7 @@ class NotificationMonitorService : NotificationListenerService() {
         val n = createAppNotification(processNotification(sbn).getOrThrow()).copy(key = sbn.key)
         val patterns = AppStores.buzzPatterns(applicationContext)
         val again = io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.resend(
-            io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(applicationContext).all.value, watch, sbn.packageName, who, sbn.notification.channelId) { patterns.get(it).count }
+            io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(applicationContext).all.value, watch, sbn.packageName, who, sbn.notification.channelId) { patterns.get(it).strength }
         val shown = runCatching {
             io.github.excusemi.pulsesquared.notifications.Glance.phone(n, who, listOf(getString(io.github.excusemi.pulsesquared.R.string.app_name)),
                 appName = again.appName)

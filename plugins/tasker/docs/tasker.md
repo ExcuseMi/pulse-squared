@@ -39,6 +39,10 @@ not at every read.
 Tasker (it shows once the action is saved or has run), then set what the routine does. The
 fields fill `{name}` placeholders in the routine's texts ("{who} is done"); they may hold Tasker variables.
 
+A notification reaches the watch through a routine on the message from Tasker, a trigger through its own routine; the
+routine's step says how the watch alerts (On the watch). Ring like a call buzzes up to 20 seconds and shows as a
+call; the Light button stops it, Tasker cannot.
+
 Text fields and values may hold Tasker variables. Every action sets `%gs_result` (`ok`, `queued` or `failed`) and
 `%gs_error` (empty, or the reason, for example `not_supported: step_goal is not on this watch`).
 

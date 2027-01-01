@@ -8,6 +8,7 @@ import io.github.excusemi.pulsesquared.catalog.SettingsCatalog
 import io.github.excusemi.pulsesquared.catalog.available
 import io.github.excusemi.pulsesquared.ui.catalog.CategoryPage
 import io.github.excusemi.pulsesquared.ui.catalog.CategoryPages
+import io.github.excusemi.pulsesquared.ui.watchhealth.NOTIFICATION_TEXT_IDS
 
 private const val WC_PAUSE_KEY = io.github.excusemi.pulsesquared.ui.device.WATCH_CONTROLS_SEARCH_KEY + "/pause"
 private const val WC_SKIP_KEY = io.github.excusemi.pulsesquared.ui.device.WATCH_CONTROLS_SEARCH_KEY + "/skip"
@@ -47,7 +48,9 @@ object WatchTabSearch : SearchPage(Screens.Device.route, Screens.WatchTimer.rout
         val reaches = c.watchTab(c.s(R.string.rt_group_reaches))
         return listOf(
             entry("device/buzz_patterns", c.s(R.string.bz_title), c.s(R.string.bz_sub), reaches, r, r, icon = SearchIcon.PAGE,
-                words = listOf(c.s(R.string.bz_normal), c.s(R.string.bz_important), c.s(R.string.bz_urgent), c.s(R.string.bz_list), c.s(R.string.bz_dnd))),
+                words = listOf(c.s(R.string.bz_normal), c.s(R.string.bz_ring), c.s(R.string.bz_list), c.s(R.string.bz_dnd),
+                    // The names of before 0.1.525.
+                    "important", "urgent", "belangrijk", "dringend", "wichtig")),
             entry("device/readiness", c.s(R.string.insight_settings_readiness), c.s(R.string.insight_settings_readiness_sub), reaches, r, r),
             entry("device/weekly", c.s(R.string.insight_settings_weekly), c.s(R.string.insight_settings_weekly_sub), reaches, r, r),
             entry("device/alarms", c.s(R.string.alarms_title), c.s(R.string.wakealarm_device_sub), p, r, r, icon = SearchIcon.PAGE),
@@ -91,7 +94,7 @@ object WatchTabSearch : SearchPage(Screens.Device.route, Screens.WatchTimer.rout
 
 /**
  * The watch's settings from the catalog, only what this watch has ([available]): each with its section, its option
- * values, and the page it is on (Watch settings, Sound and vibration, Profile and goals).
+ * values, and the page it is on (Watch settings, Sound and vibration, Alerts, Profile and goals).
  */
 object CatalogSearch : SearchPage(Screens.Category.route, Screens.NotificationSettings.route) {
     override fun entries(c: SearchContext): List<SearchEntry> = SettingsCatalog.CATEGORIES.flatMap { cat -> category(c, cat) }
@@ -112,6 +115,10 @@ object CatalogSearch : SearchPage(Screens.Category.route, Screens.NotificationSe
         return cat.sections.flatMap { section ->
             section.settings.filter { it.onPage && (c.watch.catalog.isEmpty() || available(it, c.watch.catalog)) }.map { s ->
                 val options = (s.control as? Control.Choice)?.values?.map { c.catalog.option(s, it) }.orEmpty()
+                // Notification text is a group of Alerts.
+                if (s.id in NOTIFICATION_TEXT_IDS) return@map entry(SearchKeys.catalog(s.id), c.catalog.title(s), c.catalog.subtitle(s).takeIf { it.isNotBlank() },
+                    c.watchTab(c.s(R.string.rt_group_reaches), c.s(R.string.bz_title), c.s(R.string.notify_group_text)), Screens.BuzzPatterns.route,
+                    words = options, icon = SearchIcon.WATCH)
                 // Watch sound and vibration groups its rows by its own names (Alerts, Quiet, ...), not by the catalog's sections.
                 val group = if (page == CategoryPage.SOUND) c.s(soundGroup(s.id)) else c.catalog.title(cat, section)
                 entry(SearchKeys.catalog(s.id), c.catalog.title(s), c.catalog.subtitle(s).takeIf { it.isNotBlank() }, path + group, route, tab,
@@ -136,7 +143,6 @@ object SleepTimesSearch : SearchPage() {
 /** The group of Watch sound and vibration a catalog setting is in. */
 internal fun soundGroup(id: String): Int = when (id) {
     "notification_off_at_night", "classic_do_not_disturb" -> R.string.notify_group_quiet
-    "notification_language" -> R.string.notify_group_text
     "button_tone", "button_vibration", "classic_button_tone", "classic_key_vibration", "hourly_signal" -> R.string.notify_group_other
     else -> R.string.notify_group_alerts
 }

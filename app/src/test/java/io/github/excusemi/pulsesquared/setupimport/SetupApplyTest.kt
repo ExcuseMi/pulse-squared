@@ -1,6 +1,7 @@
 package io.github.excusemi.pulsesquared.setupimport
 
 import io.github.excusemi.pulsesquared.conditions.Condition
+import io.github.excusemi.pulsesquared.notifications.DndChoice
 import io.github.excusemi.pulsesquared.phoneevents.Place
 import io.github.excusemi.pulsesquared.phoneevents.PhonePlaces
 import io.github.excusemi.pulsesquared.routines.WhileStore
@@ -39,15 +40,21 @@ class SetupApplyTest {
     private fun plan(text: String = file) = (SetupFormat.read(text, state()) as SetupRead.Ok).plan
 
     @Test fun theAlertPatternsChoicesForDoNotDisturbGoInAndAreUndone() {
-        val p = plan("""{"pulse_squared_import":2,"alert_patterns":{"during_dnd":{"Important":"list"},"vibrate_only_during_dnd":true}}""")
-        assertEquals(listOf(SetupChange.AlertPatterns(1, mapOf("important" to "list"), true)), p.changes)
+        val p = plan("""{"pulse_squared_import":2,"alert_patterns":{"during_dnd":"Buzz","vibrate_only_during_dnd":true}}""")
+        assertEquals(listOf(SetupChange.AlertPatterns(1, DndChoice.BUZZ, true)), p.changes)
         val u = SetupApply(kv, places).apply(p, p.all())
         val b = io.github.excusemi.pulsesquared.notifications.BuzzPatterns(kv)
-        assertEquals(mapOf("important" to "list"), b.dndChoices())
+        assertEquals(DndChoice.BUZZ, b.dnd())
         assertTrue(b.vibrateOnlyInDnd())
         SetupApply(kv, places).undo(u)
-        assertTrue(b.dndChoices().isEmpty())
+        assertEquals(DndChoice.ALWAYS, b.dnd())
         assertFalse(b.vibrateOnlyInDnd())
+        // A file from before, a choice per pattern: folded, never louder.
+        fun old(json: String) = (plan("""{"pulse_squared_import":2,"alert_patterns":{"during_dnd":$json}}""").changes.single() as SetupChange.AlertPatterns).dnd
+        assertEquals(DndChoice.LIST, old("""{"important":"list"}"""))
+        assertEquals(DndChoice.BUZZ, old("""{"urgent":"normal","normal":"normal"}"""))
+        assertEquals(DndChoice.ALWAYS, old("""{"urgent":"urgent"}"""))
+        assertEquals(SkipWhy.BAD_VALUE, plan("""{"pulse_squared_import":2,"alert_patterns":{"during_dnd":"loud"}}""").skipped.single().why)
         // An own pattern or another key: the part is left out whole.
         assertEquals(SkipWhy.BAD_VALUE, plan("""{"pulse_squared_import":2,"alert_patterns":{"during_dnd":{"normal":"own:x"}}}""").skipped.single().why)
         assertEquals(SkipWhy.UNKNOWN_PART, plan("""{"pulse_squared_import":2,"alert_patterns":{"gap":"slow"}}""").skipped.single().why)
@@ -80,7 +87,7 @@ class SetupApplyTest {
         assertTrue(light.on)
         assertEquals(Condition.InArea(gym.id, io.github.excusemi.pulsesquared.conditions.Mode.NOT_WHEN), light.cases.rules.single().rule.conditions.last())
 
-        assertEquals(mapOf("normal" to "list"), io.github.excusemi.pulsesquared.notifications.BuzzPatterns(kv).dndChoices())
+        assertEquals(DndChoice.LIST, io.github.excusemi.pulsesquared.notifications.BuzzPatterns(kv).dnd())
     }
 
     @Test fun undoPutsEverythingBack() {
@@ -99,7 +106,7 @@ class SetupApplyTest {
         val p = plan()
         val patternsOnly = p.changes.filterIsInstance<SetupChange.AlertPatterns>().single().id
         SetupApply(kv, places).apply(p, setOf(patternsOnly))
-        assertEquals(mapOf("normal" to "list"), io.github.excusemi.pulsesquared.notifications.BuzzPatterns(kv).dndChoices())
+        assertEquals(DndChoice.LIST, io.github.excusemi.pulsesquared.notifications.BuzzPatterns(kv).dnd())
         assertEquals(emptyList<Place>(), places.all())
         assertTrue(WhileStore(store).all("W1").isEmpty())
     }

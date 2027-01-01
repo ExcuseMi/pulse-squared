@@ -122,7 +122,7 @@ object AutomationsProvider {
     /**
      * [settings]: the watch settings an action may set on the watch shown (key to its name); empty: none offered.
      * [channels]: the ways to send
-     * a message that exist (id to label), the choices of "Send a message". [patterns]: the buzz patterns (id to label),
+     * a message that exist (id to label), the choices of "Send a message". [patterns]: how the watch alerts (id to label),
      * the choices of every buzz.
      */
     fun provider(w: Words, settings: List<SettingInfo> = emptyList(), channels: List<Pair<String, String>> = emptyList(),
@@ -130,7 +130,7 @@ object AutomationsProvider {
         ID, w.t("name"), setOf(Role.ACTION),
         actions = listOf(
             ActionSpec(BUZZ, w.t(BUZZ), watch = true, fields = listOf(
-                FieldSpec(F_PATTERN, w.t(F_PATTERN), FieldType.CHOICE, BuzzPattern.IMPORTANT, choices = patterns),
+                FieldSpec(F_PATTERN, w.t(F_PATTERN), FieldType.CHOICE, BuzzPattern.NORMAL, choices = patterns),
             )),
             // Any setting or a group of them, each with the control of its settings page (its own rows on the step).
             ActionSpec(SETTING, w.t(SETTING), watch = true, fields = listOf(
@@ -150,7 +150,7 @@ object AutomationsProvider {
                 FieldSpec(F_LOCATION, w.t(F_LOCATION), FieldType.SWITCH, "false", description = w.t("location_about")),
                 // How the watch is told of each result, None first (not told).
                 FieldSpec(F_SENT_PATTERN, w.t(F_SENT_PATTERN), FieldType.CHOICE, BuzzPattern.NONE, choices = listOf(BuzzPattern.NONE to w.t(BuzzPattern.NONE)) + patterns),
-                FieldSpec(F_FAILED_PATTERN, w.t(F_FAILED_PATTERN), FieldType.CHOICE, BuzzPattern.IMPORTANT, choices = listOf(BuzzPattern.NONE to w.t(BuzzPattern.NONE)) + patterns),
+                FieldSpec(F_FAILED_PATTERN, w.t(F_FAILED_PATTERN), FieldType.CHOICE, BuzzPattern.NORMAL, choices = listOf(BuzzPattern.NONE to w.t(BuzzPattern.NONE)) + patterns),
             )),
             ActionSpec(PHONE, w.t(PHONE), fields = listOf(
                 FieldSpec(F_TITLE, w.t(F_TITLE), FieldType.TEXT),

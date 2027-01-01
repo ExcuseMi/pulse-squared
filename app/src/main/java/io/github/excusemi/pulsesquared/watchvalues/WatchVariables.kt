@@ -31,6 +31,9 @@ object WatchVariables {
     /** When the app last read the LifeLog: phone time of the read, not the watch's recording time (`health.recorded_at`). */
     const val LAST_HEALTH_READ = "health.read_at"
 
+    /** How long one read for a variable waits for the watch: on its idle link 10 of 430 reads took over 2 s, 3 over 3 s (field 0.1.520). */
+    const val H5600_ANSWER_MS = 3_000L
+
     /** What the variables read from. [androidEnv] is the real one; unit tests pass fakes. */
     class Env(
         val api: IGShockAPI,
@@ -100,13 +103,13 @@ object WatchVariables {
 
         /** Watch condition of the H5600 family, read once per call (the library's profile has no battery for it). */
         suspend fun h5600Condition(ctx: VariableContext) = ctx.cached("h5600.condition") {
-            val answer = if (env.conditionByDriver()) env.condition(2000)?.let { b -> "0x" + b.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) } }
-                else raw.request(0x28, 2000).firstOrNull()
+            val answer = if (env.conditionByDriver()) env.condition(H5600_ANSWER_MS)?.let { b -> "0x" + b.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) } }
+                else raw.request(0x28, H5600_ANSWER_MS).firstOrNull()
             WatchDecoders.h5600Condition(answer)
         }
 
         suspend fun versionAnswer(ctx: VariableContext) = ctx.cached("h5600.version") {
-            raw.request(0x20, 2000).firstOrNull()
+            raw.request(0x20, H5600_ANSWER_MS).firstOrNull()
         }
 
         /** Raw setting codes (see [RawSettings]), read once per call, at most every 30 minutes each, H5600 only. */

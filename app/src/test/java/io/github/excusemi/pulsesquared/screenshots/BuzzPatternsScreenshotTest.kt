@@ -2,102 +2,147 @@ package io.github.excusemi.pulsesquared.screenshots
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.notifications.BuzzPattern
+import io.github.excusemi.pulsesquared.notifications.DndChoice
 import io.github.excusemi.pulsesquared.ui.patterns.BuzzPatternsContent
 import io.github.excusemi.pulsesquared.ui.patterns.LocalOpenPatterns
+import io.github.excusemi.pulsesquared.ui.patterns.PatternActions
 import io.github.excusemi.pulsesquared.ui.patterns.PatternChoiceRow
+import io.github.excusemi.pulsesquared.ui.patterns.PatternText
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
 
-/** The Alert patterns page (the four, each with its pattern during Do Not Disturb), a pattern's dialog, and the short pattern choice. */
+/** The Alerts page (what each of the three does, Do Not Disturb, try on the watch) and the choice of one of the three. */
 class BuzzPatternsScreenshotTest : ScreenshotTest() {
-    private val list = BuzzPattern.DEFAULTS.map { if (it.id == BuzzPattern.IMPORTANT || it.id == BuzzPattern.NORMAL) it.copy(dnd = BuzzPattern.LIST) else it }
+    private val list = BuzzPattern.DEFAULTS
 
-    @androidx.compose.runtime.Composable
-    private fun Page() = io.github.excusemi.pulsesquared.ui.design.SwScreen(str(R.string.bz_title), onBack = {}) { BuzzPatternsContent(list) }
+    @Composable private fun Page(note: String? = null) = io.github.excusemi.pulsesquared.ui.design.SwScreen(str(R.string.bz_title), onBack = {}) {
+        BuzzPatternsContent(DndChoice.ALWAYS, PatternActions(connected = true), ringNote = note)
+    }
 
-    @Test fun page() = snapBoth("buzz_patterns") { Page() }
-    @Test @Config(qualifiers = "+nl") fun pageDutch() = snap("buzz_patterns_nl", false) { Page() }
+    @Test fun page() = snapBoth("alerts_page_en") { Page() }
+    @Test @Config(qualifiers = "+nl") fun pageDutch() = snap("alerts_page_nl", false) { Page() }
+    @Test @Config(qualifiers = "+nl") fun pageDutchDark() = snap("alerts_page_nl", true) { Page() }
+    @Test @Config(qualifiers = "+de") fun pageGerman() = snap("alerts_page_de", false) { Page() }
+    @Test fun pageUnchecked() = snap("alerts_page_unchecked_en", false) { Page(str(R.string.bz_ring_unchecked)) }
+
+    /** The choice an update made quieter says so under it. */
+    @Composable private fun Quieter() = io.github.excusemi.pulsesquared.ui.design.SwScreen(str(R.string.bz_title), onBack = {}) {
+        BuzzPatternsContent(DndChoice.LIST, PatternActions(connected = true, dndQuieter = true), ringNote = null)
+    }
+    private val toDnd: () -> Unit = { composeRule.onNodeWithText(str(R.string.bz_dnd_quieter)).performScrollTo() }
+
+    @Test fun quieter() = snapBoth("alerts_dnd_quieter_en", before = toDnd) { Quieter() }
+    @Test @Config(qualifiers = "+nl") fun quieterDutch() = snapBoth("alerts_dnd_quieter_nl", before = toDnd) { Quieter() }
+    @Test @Config(qualifiers = "+de") fun quieterGerman() = snap("alerts_dnd_quieter_de", false, before = toDnd) { Quieter() }
+
+    @Test fun otherwiseNothingIsSaid() {
+        show { Page() }
+        composeRule.onNodeWithText(str(R.string.bz_dnd_quieter)).assertDoesNotExist()
+    }
 
     private fun shot(name: String) { composeRule.waitForIdle(); com.github.takahirom.roborazzi.captureScreenRoboImage("build/outputs/roborazzi/$name.png") }
 
-    @Test fun eachRowSaysHowOftenAndItsPatternDuringDnd() {
-        composeRule.setContent { io.github.excusemi.pulsesquared.theme.PulseSquaredTheme(darkTheme = false) { androidx.compose.material3.Surface { Page() } } }
-        composeRule.onNodeWithText(str(R.string.bz_row, "2 times", str(R.string.bz_list))).assertExists()
-        composeRule.onNodeWithText(str(R.string.bz_row, "3 times", str(R.string.bz_urgent))).assertExists()
-        // Only in the list cannot get quieter: its line has no Do Not Disturb part.
-        composeRule.onNodeWithText(str(R.string.bz_list_line)).assertExists()
-        composeRule.onNodeWithText(str(R.string.bz_row, str(R.string.bz_list_line), str(R.string.bz_list))).assertDoesNotExist()
-        // No own patterns, no adding.
-        composeRule.onNodeWithTag("bz-add").assertDoesNotExist()
+    private fun show(dark: Boolean = false, content: @Composable () -> Unit) = composeRule.setContent {
+        io.github.excusemi.pulsesquared.theme.PulseSquaredTheme(darkTheme = dark) { androidx.compose.material3.Surface { content() } }
     }
 
-    @Test fun aPatternsDialogPicksItsDndPatternAtOnceAndTries() {
-        var tried: BuzzPattern? = null
-        var set: Pair<String, String>? = null
-        composeRule.setContent {
-            io.github.excusemi.pulsesquared.theme.PulseSquaredTheme(darkTheme = false) {
-                androidx.compose.material3.Surface {
-                    Column(Modifier.padding(16.dp)) {
-                        BuzzPatternsContent(list, io.github.excusemi.pulsesquared.ui.patterns.PatternActions(setDnd = { a, b -> set = a to b }, tryOn = { tried = it }, connected = true))
-                    }
-                }
+    /** All of it in view, nothing to open: what each does, the calls' sound, the icon, the list. */
+    @Test fun thePageSaysWhatEachDoes() {
+        show { Page(str(R.string.bz_ring_as_buzz)) }
+        for (id in listOf(R.string.bz_how_list, R.string.bz_how_normal, R.string.bz_how_beep, R.string.bz_how_icon, R.string.bz_how_stays))
+            composeRule.onNodeWithText(str(id)).assertExists()
+        composeRule.onNodeWithText(str(R.string.bz_how_ring) + " " + str(R.string.bz_ring_as_buzz) + ".").assertExists()
+    }
+
+    @Test fun oneChoiceForDoNotDisturb() {
+        var set: DndChoice? = null
+        show { BuzzPatternsContent(DndChoice.BUZZ, PatternActions(setDnd = { set = it }), ringNote = null) }
+        composeRule.onNodeWithText(str(R.string.bz_dnd_buzz)).performClick()
+        shot("alerts_dnd_pick_en_light")
+        composeRule.onNodeWithText(str(R.string.bz_dnd_always)).assertExists()
+        composeRule.onNodeWithText(str(R.string.bz_list)).performClick()
+        assertEquals(DndChoice.LIST, set)
+    }
+
+    @Test fun buzzAndRingAreTriedOnTheWatch() {
+        val tried = mutableListOf<String>()
+        show { BuzzPatternsContent(DndChoice.ALWAYS, PatternActions(tryOn = { tried += it.id }, connected = true), ringNote = null) }
+        for (id in listOf("normal", "ring")) composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.patterns.TRY_TAG + id).performClick()
+        assertEquals(listOf("normal", "ring"), tried)
+    }
+
+    private fun picker(name: String, dark: Boolean) {
+        var picked: String? = null
+        show(dark) {
+            CompositionLocalProvider(LocalOpenPatterns provides {}) {
+                Column(Modifier.padding(16.dp)) { PatternChoiceRow(str(R.string.bz_pattern), list, BuzzPattern.IMPORTANT, Modifier) { picked = it } }
             }
         }
-        composeRule.onNodeWithTag("bz:urgent").performClick()
-        composeRule.onNodeWithTag("bz-count-3").assertDoesNotExist()
-        shot("buzz_pattern_dnd_light")
-        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.patterns.TRY_TAG).performClick()
-        assertEquals(BuzzPattern.URGENT, tried?.id)
-        composeRule.onNodeWithTag("bz-dnd-list").performClick()
-        assertEquals(BuzzPattern.URGENT to BuzzPattern.LIST, set)
+        // Saved as Important: it reads as Buzz, on the row and in the list.
+        composeRule.onNodeWithText(str(R.string.bz_normal)).performClick()
+        shot(name)
+        for (id in listOf(R.string.bz_list_line, R.string.bz_normal_line, R.string.bz_ring_line)) composeRule.onNode(hasText(str(id), substring = true)).assertExists()
+        composeRule.onNodeWithText(str(R.string.bz_ring)).performClick()
+        assertEquals(BuzzPattern.RING, picked)
     }
 
-    @Test fun onlyInTheListOffersNoDndChoice() {
-        composeRule.setContent {
-            io.github.excusemi.pulsesquared.theme.PulseSquaredTheme(darkTheme = false) { androidx.compose.material3.Surface { Column { BuzzPatternsContent(list) } } }
-        }
-        composeRule.onNodeWithTag("bz:list").performClick()
-        composeRule.onNodeWithText(str(R.string.bz_dnd)).assertDoesNotExist()
-        composeRule.onNodeWithTag("bz-dnd-normal").assertDoesNotExist()
+    @Test fun thePicker() = picker("alerts_picker_en_light", dark = false)
+    @Test fun thePickerDark() = picker("alerts_picker_en_dark", dark = true)
+    @Test @Config(qualifiers = "+nl") fun thePickerDutch() = picker("alerts_picker_nl_light", dark = false)
+    @Test @Config(qualifiers = "+nl") fun thePickerDutchDark() = picker("alerts_picker_nl_dark", dark = true)
+    @Test @Config(qualifiers = "+de") fun thePickerGerman() = picker("alerts_picker_de_light", dark = false)
+
+    /** A routine step's own picker and its row: a step of before says Buzz, one with nothing picked too, and never an id. */
+    private fun step(name: String, dark: Boolean) {
+        val res = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources
+        val env = io.github.excusemi.pulsesquared.ui.routine.RoutinePageEnv(io.github.excusemi.pulsesquared.ui.routine.RoutineFixtures.catalog, patterns = PatternText.options(res, list))
+        val spec = env.catalog.step(io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.FORWARD)!!.params.single { it.type == io.github.excusemi.pulsesquared.routine.model.ParamType.AlertPattern }
+        val say = io.github.excusemi.pulsesquared.ui.routine.RoutineSay(res, patterns = env.patterns)
+        for (id in listOf("normal", "important", "urgent")) assertEquals(str(R.string.bz_normal), say.arg(spec, io.github.excusemi.pulsesquared.routine.model.Arg.Scalar(id)))
+        assertEquals("not picked", str(R.string.bz_normal), say.arg(spec, spec.default))
+        var got: io.github.excusemi.pulsesquared.routine.model.Arg? = null
+        show(dark) { io.github.excusemi.pulsesquared.ui.routine.ParamPicker(spec, io.github.excusemi.pulsesquared.routine.model.Arg.Scalar("urgent"), "app:phone/forward", env, emptyList(), { got = it }, {}) }
+        shot(name)
+        composeRule.onNode(hasText(str(R.string.bz_ring_line), substring = true)).assertExists()
+        composeRule.onNodeWithText(str(R.string.bz_ring)).performClick()
+        assertEquals(io.github.excusemi.pulsesquared.routine.model.Arg.Scalar("ring"), got)
     }
+    @Test fun aStepsPicker() = step("alerts_step_picker_en_light", dark = false)
+    @Test @Config(qualifiers = "+nl") fun aStepsPickerDutchDark() = step("alerts_step_picker_nl_dark", dark = true)
+
+    /** Every place that picks one (routine steps, plugins' inputs, the send step) offers the same three, the older ids as Buzz. */
+    @Test fun everyChoiceOffersTheSameThree() {
+        val res = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources
+        assertEquals(listOf("list" to "Only in the list", "normal" to "Buzz", "ring" to "Ring like a call"), PatternText.choices(res, list))
+        val o = PatternText.options(res, list, "Note")
+        assertEquals(PatternText.choices(res, list), o.map { it.id to it.label })
+        for (old in listOf("important", "urgent")) assertEquals(listOf("normal"), o.filter { it.means(old) }.map { it.id })
+        assertTrue(o.last().line.endsWith(". Note"))
+        assertTrue(o.none { "Note" in it.line && it.id != "ring" })
+    }
+
+    private fun namesTheCallsRow() = assertTrue(str(R.string.bz_how_beep), str(R.string.notify_how_calls) in str(R.string.bz_how_beep))
+    @Test fun theExplanationNamesTheCallsRow() = namesTheCallsRow()
+    @Test @Config(qualifiers = "+nl") fun theExplanationNamesTheCallsRowDutch() = namesTheCallsRow()
+    @Test @Config(qualifiers = "+de") fun theExplanationNamesTheCallsRowGerman() = namesTheCallsRow()
 
     @Test fun theVibrateOnlySwitchIsOffUntilTurnedOn() {
         var on: Boolean? = null
-        composeRule.setContent {
-            io.github.excusemi.pulsesquared.theme.PulseSquaredTheme(darkTheme = false) {
-                androidx.compose.material3.Surface { Column { BuzzPatternsContent(list, io.github.excusemi.pulsesquared.ui.patterns.PatternActions(setVibrateOnly = { on = it })) } }
-            }
-        }
+        show { Column { BuzzPatternsContent(DndChoice.ALWAYS, PatternActions(setVibrateOnly = { on = it }), ringNote = null) } }
         composeRule.onNodeWithText(str(R.string.bz_dnd_vibrate)).performClick()
         assertEquals(true, on)
-    }
-
-    @Test fun theChoiceIsOneRowAndAShortDialogOfTheFour() {
-        var picked: String? = "x"
-        composeRule.setContent {
-            io.github.excusemi.pulsesquared.theme.PulseSquaredTheme(darkTheme = false) {
-                androidx.compose.material3.Surface {
-                    CompositionLocalProvider(LocalOpenPatterns provides {}) {
-                        Column(Modifier.padding(16.dp)) {
-                            PatternChoiceRow(str(R.string.bz_pattern), list, BuzzPattern.IMPORTANT, Modifier) { picked = it }
-                        }
-                    }
-                }
-            }
-        }
-        // The row says only the pattern's name.
-        composeRule.onNodeWithText(str(R.string.bz_important)).performClick()
-        shot("buzz_pattern_picker_light")
-        composeRule.onNodeWithText(str(R.string.bz_urgent)).performClick()
-        assertEquals(BuzzPattern.URGENT, picked)
     }
 }

@@ -81,6 +81,14 @@ class HistoryMigrationTest {
             assertEquals(listOf(null, null), db.dao().allWorkouts().single().let { listOf(it.bestPace, it.cadenceMax) })
             db.dao().upsert(WorkoutBatch(extras.workout.copy(bestPace = 318, cadenceMax = 186), extras.laps, extras.samples))
             assertEquals(listOf(318, 186), db.dao().allWorkouts().single().let { listOf(it.bestPace, it.cadenceMax) })
+            // Version 16: still or moving per minute, one row per day; a later read is laid over it, 60 days are kept.
+            assertEquals(emptyList<MinuteDayRow>(), db.dao().allMinuteDays())
+            db.dao().upsert(HistoryBatch(emptyList(), emptyList(), emptyList(), minutes = listOf(DayMinutes.Code("2026-11-20", 600, 0x10), DayMinutes.Code("2026-11-21", 0, 0x20))))
+            db.dao().upsert(HistoryBatch(emptyList(), emptyList(), emptyList(), minutes = listOf(DayMinutes.Code("2026-11-20", 601, 0x20))))
+            assertEquals(listOf(MinuteDayRow("2026-11-20", "-*600,10*1,20*1,-*838"), MinuteDayRow("2026-11-21", "20*1,-*1439")), db.dao().allMinuteDays())
+            assertEquals(db.dao().allMinuteDays(), db.dao().snapshot().minuteDays)
+            db.dao().upsert(HistoryBatch(emptyList(), emptyList(), emptyList(), minutes = listOf(DayMinutes.Code("2027-01-19", 5, 0x10))))
+            assertEquals("day 60 back stays, the one before goes", listOf("2026-11-21", "2027-01-19"), db.dao().allMinuteDays().map { it.date })
         } finally {
             db.close()
             java.util.TimeZone.setDefault(zone)

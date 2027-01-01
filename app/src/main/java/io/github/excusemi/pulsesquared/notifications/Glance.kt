@@ -1,8 +1,10 @@
 package io.github.excusemi.pulsesquared.notifications
 
 import java.time.Duration
+import java.time.LocalDateTime
 import java.time.LocalTime
 import org.avmedia.gshockapi.AppNotification
+import org.avmedia.gshockapi.NotificationIds
 import org.avmedia.gshockapi.NotificationType
 
 /**
@@ -148,6 +150,31 @@ object Glance {
             // An email, or a chat: a message app, or any other app that names the person.
             appName = appName && n.type in setOf(NotificationType.MESSAGE, NotificationType.GENERIC, NotificationType.EMAIL_SMS),
         ))
+    }
+
+    /**
+     * The app's own short message (a buzz, a test): [title] on the first line and [text] on the second, never an empty
+     * line. Without a text the second is the time of [timestamp]; the app's name ([appName]) only when nothing else is there.
+     */
+    fun own(type: NotificationType, title: String, text: String, appName: String, shortText: String = "",
+        timestamp: String = NotificationIds.timestamp(LocalDateTime.now())): AppNotification {
+        val said = listOf(title, text).filter { s -> clean(s).let { it.isNotEmpty() && (norm(it).isEmpty() || norm(it) != norm(appName)) } }
+        val first = said.firstOrNull() ?: appName
+        val n = apply(AppNotification.create(type, timestamp, appName, first, said.getOrElse(1) { "" }, shortText),
+            Input(Kind.ROUTINE, source = appName, title = first, text = said.getOrElse(1) { "" }, ownNames = listOf(appName)))
+        // "20261201T183005": 18:30.
+        return if (n.title.isNotBlank() || timestamp.length != 15) n else n.copy(title = timestamp.substring(9, 11) + ":" + timestamp.substring(11, 13))
+    }
+
+    /**
+     * The app's test messages: [title], [line] and [text] each in a field of its own, as given and only cut to fit, so a
+     * Full pop-up shows more than a Simple one. Real messages go through [of], which fills the text only with what is left.
+     */
+    fun test(type: NotificationType, title: String, line: String, text: String, shortText: String = "",
+        timestamp: String = NotificationIds.timestamp(LocalDateTime.now())): AppNotification {
+        val short = cut(shortText, SHORT_TEXT_BYTES)
+        return AppNotification.create(type, timestamp, cut(clean(title), LINE_BYTES), cut(clean(line), LINE_BYTES),
+            cut(clean(text), minOf(TEXT_BYTES, COMBINED_BYTES - short.toByteArray(Charsets.UTF_8).size)), short)
     }
 
     /** The built-in provider [providerId]'s kind ("app:ntfy"); any other: a plugin's. */

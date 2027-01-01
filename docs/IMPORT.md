@@ -1,7 +1,7 @@
 # Pulse Squared import format (version 2)
 
 This page is for an AI (or a person) writing a setup for the Pulse Squared Android app: places, watch settings routines
-and alert patterns. The app shows every change for review before anything is applied, and can undo it.
+and the alerts. The app shows every change for review before anything is applied, and can undo it.
 JSON schema: [`import.schema.json`](import.schema.json).
 
 ## Rules
@@ -20,19 +20,21 @@ JSON schema: [`import.schema.json`](import.schema.json).
 | `title` | string | Shown on top of the preview. |
 | `places` | array of place | Home and named places (geofences). |
 | `watch_settings` | array of settings routine | Keep watch settings a certain way while conditions hold. For the watch shown. |
-| `alert_patterns` | alert patterns | What each pattern does during the phone's Do Not Disturb. Every watch. |
+| `alert_patterns` | alerts | What the app's own messages do during the phone's Do Not Disturb. Every watch. |
 
-## alert patterns
+## alerts
 
-There are four fixed patterns: `list` (only in the watch's list, no alert), `normal` (1), `important` (2), `urgent` (3).
+How the watch alerts, in a routine's `pattern`: `list` (only in the watch's list, no buzz), `normal` (one short buzz) or
+`ring` (like a phone call, up to 20 seconds). The older `important` and `urgent` are read as `normal`.
 
 ```json
-{"pulse_squared_import": 2, "alert_patterns": {"during_dnd": {"normal": "list", "important": "list"}, "vibrate_only_during_dnd": true}}
+{"pulse_squared_import": 2, "alert_patterns": {"during_dnd": "buzz", "vibrate_only_during_dnd": true}}
 ```
 
-`during_dnd`: per pattern, the pattern the app's own items (calendar, routines, insights, plug-ins) use while the
-phone's Do Not Disturb is on (a pattern not named stays as it is). Phone notifications follow the phone: let through,
-their own pattern; silenced, only in the watch's list. `vibrate_only_during_dnd`: the watch vibrates but does not beep
+`during_dnd`: what the app's own items (calendar, routines, insights, plug-ins) do while the phone's Do Not Disturb is
+on: `always` (as always), `buzz` (a ring becomes a buzz) or `list` (only in the watch's list). An older file's object,
+one choice per pattern, is read as the quietest that covers it. Phone notifications follow the phone: let through, as
+their routine says; silenced, only in the watch's list. `vibrate_only_during_dnd`: the watch vibrates but does not beep
 while Do Not Disturb is on.
 
 ## place
@@ -65,6 +67,7 @@ Setting ids and values (a watch only uses those it has):
 | `custom_slot` | `steps`, `training_status`, `monthly_distance_run`, `monthly_distance_walk`, `heart_rate`, `highest_lowest_heart_rate`, `sleep_score_and_level`, `sleep_time`, `sleep_rating`, `calories`, `active_time`, `sunrise_sunset`, `moon_age` |
 | `notification_pattern` | `mute`, `pattern_a`, `pattern_b`, `pattern_c` |
 | `notification_off_at_night` | `always`, `except_training`, `except_night`, `except_training_or_night`, `off` |
+| `notification_popup_size` | `simple`, `full` |
 | `step_goal` | 100 to 200000 |
 | `smart_alarm_time` | `"HH:MM"` |
 | `smart_alarm_window_min` | 15, 30, 45, 60 |
@@ -100,7 +103,9 @@ Condition keys: plugins add their own (`js:<id>/<key>`; a connection `plugin:<id
 A routine as the app keeps it: a trigger, conditions that must hold, what happens when they do not (`otherwise`:
 `"skip"` or `"wait"`), and steps. Keys name what the app and the plug-ins declare (`app:calendar/event`,
 `js:weather/precipitation`, ...); the Routines page shows each one's sentence. A routine with the `id` of one there
-replaces it; else one with the same `name` (when exactly one has it); else it is new. `on` is taken as written.
+replaces it; else one with the same `name` (when exactly one has it); else it is new. `on` is taken as written from a file; a
+routine that comes by an import link always starts off. The preview says when a routine has a step that may send
+something to outside the phone (a message, a plugin's action).
 
 An argument is a string, a list of strings (choices, minutes) or a list of references `{"kind", "id", "label"}`. A
 `place` reference is matched by its label to the places there and those of the file (`home` is home). A reference

@@ -28,6 +28,12 @@ object WatchBusyGateRuntime {
         org.avmedia.gshockapi.io.WatchQuiet.clock = android.os.SystemClock::elapsedRealtime
         val queue by lazy { app.appEntry().catalog().queue }
         gate.waitingCount = { w -> queue.of(w).size }
+        // A change the person made, or the bit just after a message of ours (not in the quiet night): looked at sooner.
+        gate.personWaits = { w -> queue.personWaits(w) }
+        gate.afterMessage = { w, address ->
+            OwnAlerts.shared.messagedLately(address) && io.github.excusemi.pulsesquared.utils.NightGuard.holdsNow(w) == null
+        }
+        gate.onSoon = { w, address -> scope.launch { soonChecks(gate, w, { linked(address) }) { watch, a -> check(app, watch, a) } } }
         // Bit 04 while the watch shows our own wake-up alert is that alert, no measurement.
         gate.ownAlert = { address -> OwnAlerts.shared.showing(address) }
         // When our alert is gone and no clear 0x28 came, the 0x28 is read again: a measurement started meanwhile holds.
@@ -110,6 +116,18 @@ object WatchBusyGateRuntime {
         return runCatching(pending).getOrDefault(false)
     }
 
+    /**
+     * The sooner checks of [watch], each when it is due, until they are over, the watch is free or its link is gone (its
+     * next link begins them again, the gate's onLink).
+     */
+    suspend fun soonChecks(gate: WatchBusyGate, watch: String, linked: () -> Boolean, check: suspend (watch: String, address: String) -> Unit) {
+        while (true) {
+            delay((gate.soonInMs(watch) ?: return).coerceAtLeast(SOON_STEP_MS))
+            if (!runCatching(linked).getOrDefault(false)) return
+            gate.dueChecks(connected = { a -> a == gate.state()[watch]?.address }).forEach { (w, a) -> check(w, a) }
+        }
+    }
+
     private fun linked(address: String): Boolean = address.isNotBlank() && io.github.excusemi.pulsesquared.data.repository.Watches.connected(address)
 
     /** The kinds of [WatchDataTap.Read] that are a whole `0x28`. */
@@ -166,6 +184,7 @@ object WatchBusyGateRuntime {
     }
 
     private const val CHECK_MS = 5_000L
+    private const val SOON_STEP_MS = 100L
     private const val OWN_STEP_MS = 15_000L
 
     /** How long a read at a new link waits for the link to count as connected. */

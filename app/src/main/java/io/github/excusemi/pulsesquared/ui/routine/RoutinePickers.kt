@@ -153,15 +153,16 @@ fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, 
                 allowNone = !spec.required, setUp = setUp)
         } else if (t.multi) {
             val picked = Params.ids(current).toSet()
-            // Days: in the order of the week's first day, with Every day, Weekdays and Weekend on top.
+            // Days (Monday first, as the options are): with Every day, Weekdays and Weekend on top.
             val days = t.options.map { it.id } == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.DAY_IDS
-            val options = if (days) dayOrder(t.options) else t.options
             // An optional param can go back to none: Done with nothing picked removes the arg.
-            ToggleSheet(spec.label, options.map { PickItem(it.id, it.label) }, picked, true, { ids -> onDone(Arg.Ids(t.options.map { it.id }.filter { it in ids }).takeIf { ids.isNotEmpty() }) }, onDismiss,
+            ToggleSheet(spec.label, t.options.map { PickItem(it.id, it.label) }, picked, true, { ids -> onDone(Arg.Ids(t.options.map { it.id }.filter { it in ids }).takeIf { ids.isNotEmpty() }) }, onDismiss,
                 allowNone = !spec.required, quick = if (days) dayPicks() else emptyList())
         } else {
             val ids = t.options.map { it.id }
-            ChoiceDialog(spec.label, t.options.map { it.label }, ids.indexOf(Params.ids(current).firstOrNull()), { onDone(Arg.Ids(listOf(ids[it]))) }, onDismiss)
+            ChoiceDialog(spec.label, t.options.map { it.label }, Params.ids(current).firstOrNull().let { id -> t.options.indexOfFirst { it.means(id) } }, { onDone(Arg.Ids(listOf(ids[it]))) }, onDismiss,
+                // How the watch tells a result, with None before it: what each does, as everywhere.
+                lines = if (spec.id in io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.PATTERN_FIELDS) t.options.map { o -> env.patterns.firstOrNull { it.id == o.id }?.line.orEmpty() } else null)
         }
         is ParamType.Duration -> MinutesDialog(spec.label, Params.minutes(current), MinutesSpec(t.min..t.max, max = if (t.multi) 5 else 1, quick = t.picks),
             // A lead before a start: 0 is "at the start", not "0 min".
@@ -191,7 +192,7 @@ fun ParamPicker(spec: ParamSpec, arg: Arg?, owner: String, env: RoutinePageEnv, 
             { onDone(io.github.excusemi.pulsesquared.routine.live.PhoneRoutines.callers(it)) }, onDismiss)
         ParamType.AlertPattern -> {
             val ids = env.patterns.map { it.id }
-            ChoiceDialog(spec.label, env.patterns.map { it.label }, ids.indexOf(Params.text(current)), { onDone(Arg.Scalar(ids[it])) }, onDismiss)
+            ChoiceDialog(spec.label, env.patterns.map { it.label }, Params.text(current).let { id -> env.patterns.indexOfFirst { it.means(id) } }, { onDone(Arg.Scalar(ids[it])) }, onDismiss, lines = env.patterns.map { it.line })
         }
         ParamType.WatchSettings -> {
             val now = settingsOf(current)
@@ -294,10 +295,6 @@ fun RefsSheet(title: String, kind: String, current: List<Ref>, all: List<Ref>, m
         // An empty list is said as such with how to make one, not as a search that found nothing.
         empty = new?.let { stringResource(it.none) + " " + stringResource(R.string.rp_none_how, stringResource(it.add)) } ?: setUp?.let { stringResource(R.string.rp_none_yet_plugin, it.first) } ?: stringResource(R.string.rp_none_yet))
 }
-
-/** The days in the order of the week's first day (the While editor's), Monday first by default. */
-fun dayOrder(options: List<Option>, first: java.time.DayOfWeek = io.github.excusemi.pulsesquared.i18n.WeekDays.firstDay): List<Option> =
-    io.github.excusemi.pulsesquared.i18n.WeekDays.of(first).map { options[it.ordinal] }
 
 /** Every day, Weekdays, Weekend: the day picks on top of the days sheet (label to day ids). */
 @Composable

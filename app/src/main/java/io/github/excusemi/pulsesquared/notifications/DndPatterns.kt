@@ -5,7 +5,7 @@ import android.content.Context
 
 /** How something sent to the watch meets the phone's Do Not Disturb ([DndPatterns]). */
 enum class DndWay {
-    /** Made by the app (calendar, routines, insights, plug-ins, battery): its pattern's Do Not Disturb pattern. */
+    /** Made by the app (calendar, routines, insights, plug-ins, battery): what the person chose for it ([DndChoice]). */
     APP,
     /** A phone notification Android lets through (its interruption filter matches): its own pattern. */
     PHONE_LET_THROUGH,
@@ -66,8 +66,8 @@ data class DndPick(val pattern: BuzzPattern, val line: String? = null)
 
 /**
  * The pattern used while the phone's Do Not Disturb is on. Phone notifications and calls follow the phone: let
- * through by Android, their own pattern; silenced by Android, only in the watch's list. The app's own items play their
- * pattern's Do Not Disturb pattern ([BuzzPattern.dnd], itself until the person picks another). The wake-up alarm and
+ * through by Android, their own pattern; silenced by Android, only in the watch's list. The app's own items play
+ * what the person chose ([DndChoice] in [BuzzPattern.dnd], as always until then). The wake-up alarm and
  * test sends always play as chosen. Pure.
  */
 object DndPatterns {

@@ -50,8 +50,8 @@ sealed interface SetupChange {
         override val isNew get() = replaces == null
     }
 
-    /** The alert patterns: [dnd] each named pattern's pattern during Do Not Disturb, [vibrateOnly] the switch (null: left). */
-    data class AlertPatterns(override val id: Int, val dnd: Map<String, String>, val vibrateOnly: Boolean?) : SetupChange {
+    /** Alerts: [dnd] what the app's messages do during Do Not Disturb (null: left), [vibrateOnly] the switch (null: left). */
+    data class AlertPatterns(override val id: Int, val dnd: io.github.excusemi.pulsesquared.notifications.DndChoice?, val vibrateOnly: Boolean?) : SetupChange {
         override val isNew get() = false
     }
 }

@@ -96,6 +96,9 @@ object WatchSettingRegistry {
     /** notification_off_at_night: when the watch shows no notifications (night is its night window). */
     val QUIET_TIMES = listOf("always", "except_training", "except_night", "except_training_or_night", "off")
 
+    /** notification_popup_size: how much of a message the watch's pop-up shows (a small box or the whole screen). */
+    val POPUP_SIZES = listOf("simple", "full")
+
     /** The H5600 family's driver: its codecs are the settings' layouts, whatever watch is connected. */
     private val H5600 = H5600Driver(Drivers.h5600File)
 
@@ -168,6 +171,7 @@ object WatchSettingRegistry {
         coded("notification_pattern", SettingType.Choice(PATTERNS), Keys.NOTIFICATION_PATTERN),
         coded("notification_language", SettingType.Choice(TEXT_DIRECTIONS), Keys.NOTIFICATION_LANGUAGE),
         coded("notification_off_at_night", SettingType.Choice(QUIET_TIMES), Keys.NOTIFICATION_OFF_AT_NIGHT),
+        coded("notification_popup_size", SettingType.Choice(POPUP_SIZES), Keys.NOTIFICATION_POPUP_SIZE),
         // The countdown timer in seconds, the breathing length in minutes.
         coded("countdown_timer", SettingType.Whole(org.avmedia.gshockapi.io.CountdownTimerCodec.RANGE), Keys.COUNTDOWN_TIMER),
         coded("breathing_minutes", SettingType.Whole(BREATHING_MINUTES), Keys.BREATHING_MINUTES),
@@ -179,7 +183,7 @@ object WatchSettingRegistry {
     ) + ACTIVITY_SETTINGS
 
     /** The settings whose layout is not checked on a watch yet: each write of one is logged. */
-    val UNVERIFIED: Set<String> = setOf("button_tone", "button_vibration")
+    val UNVERIFIED: Set<String> = setOf("button_tone", "button_vibration", "notification_popup_size")
 
     private val BY_KEY = ALL.associateBy { it.key }
 
@@ -201,6 +205,7 @@ object WatchSettingRegistry {
         "profile_weight_kg" to "Weight", "profile_sex" to "Sex", "smart_alarm_window_min" to "Smart alarm range",
         "vo2max" to "VO2max", "max_heart_rate_by_you" to "Highest heart rate set by hand",
         "resting_heart_rate_by_you" to "Resting heart rate set by hand", "vo2max_by_you" to "VO2max set by hand", "notification_language" to "Notification text direction", "notification_off_at_night" to "Quiet notifications",
+        "notification_popup_size" to "Notification pop-up size",
         "countdown_timer" to "Timer", "breathing_minutes" to "Breathing exercise length", "monthly_run_km" to "Monthly running distance",
         "monthly_run_hours" to "Monthly running time",
     )

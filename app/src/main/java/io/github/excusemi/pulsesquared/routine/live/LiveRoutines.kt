@@ -109,6 +109,7 @@ object LiveRoutines {
         // Calendars that never opened, or plugins never started: once their wait is over, the routines are checked as before.
         scope.launch {
             delay(AppRefs.CALENDAR_GRACE_MS)
+            if (!providersReady) publishCalendar(c)
             if (io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarData.shared() == null || !providersReady) replan("start grace over")
         }
     }
@@ -212,6 +213,12 @@ object LiveRoutines {
                         built = null
                         providersReady = true
                     }
+                    publishCalendar(c)
+                    // The plugins' params are known now: their steps' older alert ids too.
+                    val steps = catalog(c)
+                    io.github.excusemi.pulsesquared.notifications.SavedAlerts.plugins(RoutineStore.of(c)) { key, param ->
+                        steps.step(key)?.params?.any { it.id == param && it.type == io.github.excusemi.pulsesquared.routine.model.ParamType.AlertPattern } == true
+                    }
                     // The plugins' triggers are known now: which routines need the 15-minute job may differ.
                     RoutineWorker.update(c)
                 }.onFailure { AppLog.failure(LogSource.App, "Routines: plan (providers ready) failed", it) }
@@ -283,6 +290,9 @@ object LiveRoutines {
     /** Only for the routines that start on it: at an event's start, or its end. */
     private suspend fun publishCalendar(c: Context, edit: Boolean = false) {
         if (B.CAL_STARTS.none { anyOn(c, it) }) return
+        // Not before the plugins run: a feed without their calendars took every reminder of theirs off the watch.
+        // Published once they are ready ([awaitProviders]) or the start's grace is over.
+        if (!ready()) return
         val cal = io.github.excusemi.pulsesquared.providers.builtin.calendar.CalendarData.shared() ?: return
         val now = System.currentTimeMillis()
         // A read that failed publishes nothing: an empty feed took every fired reminder off the watch, and the next

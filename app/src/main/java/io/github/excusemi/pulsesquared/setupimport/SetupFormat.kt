@@ -15,6 +15,7 @@ import io.github.excusemi.pulsesquared.conditions.ValueRule
 import io.github.excusemi.pulsesquared.conditions.ValueRules
 import io.github.excusemi.pulsesquared.conditions.WhenFeature
 import io.github.excusemi.pulsesquared.notifications.BuzzPattern
+import io.github.excusemi.pulsesquared.notifications.DndChoice
 import io.github.excusemi.pulsesquared.phoneevents.Place
 import io.github.excusemi.pulsesquared.phoneevents.PhonePlaces
 import io.github.excusemi.pulsesquared.routines.FaceRoutine
@@ -38,7 +39,7 @@ object SetupFormat {
 
     private val TOP = setOf(KEY, "\$schema", "title", "places", "watch_settings", "routines", ALERT_PATTERNS)
 
-    /** The alert patterns' choices for Do Not Disturb (docs/IMPORT.md). */
+    /** The alerts' choices for Do Not Disturb (docs/IMPORT.md). */
     const val ALERT_PATTERNS = "alert_patterns"
 
     /** Condition types and the app's kinds. */
@@ -58,8 +59,19 @@ object SetupFormat {
 
     private fun bad(why: SkipWhy, detail: String = ""): Nothing = throw Bad(why, detail)
 
-    /** [text] read against [state]: what it would change, or why the whole file is refused. */
-    fun read(text: String, state: SetupState): SetupRead {
+    /** The steps that stay on the phone and the watch; any other (a message, a plugin's action) may send something to outside. */
+    private val LOCAL_STEPS = io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.let { b ->
+        setOf(b.MESSAGE, b.FORWARD, b.BUZZ, b.SETTINGS, b.RING, b.PHONE_NOTE, b.FLASHLIGHT, b.PLAY_PAUSE, b.NEXT_TRACK, b.PREVIOUS_TRACK, b.PHOTO, b.WAYPOINT)
+    }
+
+    /** Whether a step of [r] may send something to outside the phone (the preview says so). Pure. */
+    fun sendsOut(r: io.github.excusemi.pulsesquared.routine.model.Routine): Boolean = r.steps.any { it.call.key !in LOCAL_STEPS }
+
+    /**
+     * [text] read against [state]: what it would change, or why the whole file is refused. [link]: it came by an
+     * import link, which any web page can hold: its routines start off, whatever it says.
+     */
+    fun read(text: String, state: SetupState, link: Boolean = false): SetupRead {
         if (text.length > MAX_CHARS) return SetupRead.Rejected(RejectWhy.TOO_BIG)
         val o = runCatching { JsonParser.parseString(text) }.getOrNull()?.takeIf { it.isJsonObject }?.asJsonObject
             ?: return SetupRead.Rejected(RejectWhy.NOT_JSON)
@@ -67,10 +79,10 @@ object SetupFormat {
         if (version > VERSION) return SetupRead.Rejected(RejectWhy.NEWER, version.toString())
         // Version 1 had routines of the old shape: no migrations, it is read as a file of another app.
         if (version < VERSION) return SetupRead.Rejected(RejectWhy.NOT_OURS)
-        return SetupRead.Ok(Planner(state).plan(o))
+        return SetupRead.Ok(Planner(state, link).plan(o))
     }
 
-    private class Planner(val state: SetupState) {
+    private class Planner(val state: SetupState, val link: Boolean = false) {
         val changes = mutableListOf<SetupChange>()
         val skipped = mutableListOf<Skipped>()
         var next = 1
@@ -133,7 +145,7 @@ object SetupFormat {
             val needs = mutableSetOf<Int>()
             val matched = io.github.excusemi.pulsesquared.routine.model.RefMatch.routine(placesOf(read, needs), refs)
             val id = replaces ?: idText?.takeIf { i -> state.routines.none { it.id == i } } ?: newRoutineId()
-            changes += SetupChange.RoutineChange(next++, matched.routine.copy(id = id), replaces, needs, matched.unmatched.distinct())
+            changes += SetupChange.RoutineChange(next++, matched.routine.copy(id = id, on = matched.routine.on && !link), replaces, needs, matched.unmatched.distinct())
         }
 
         /** Places: those there and those of the file; every other kind: the app's. */
@@ -168,14 +180,19 @@ object SetupFormat {
             val o = obj(e)
             o.keySet().firstOrNull { it != "during_dnd" && it != "vibrate_only_during_dnd" }?.let { bad(SkipWhy.UNKNOWN_PART, "$ALERT_PATTERNS.$it") }
             val dnd = o.get("during_dnd")?.let { d ->
-                val m = obj(d)
-                m.keySet().associate { k ->
-                    val from = k.trim().lowercase().takeIf { it in BuzzPattern.BUILT_IN } ?: bad(SkipWhy.BAD_VALUE, "during_dnd.$k")
-                    from to (str(m, k)?.trim()?.lowercase()?.takeIf { it in BuzzPattern.BUILT_IN } ?: bad(SkipWhy.BAD_VALUE, "during_dnd.$k"))
+                if (!d.isJsonObject) DndChoice.named(str(o, "during_dnd")?.trim()?.lowercase()) ?: bad(SkipWhy.BAD_VALUE, "during_dnd")
+                else {
+                    // A file from before: a choice per pattern.
+                    val known = BuzzPattern.BUILT_IN + BuzzPattern.OLD
+                    val m = obj(d)
+                    m.keySet().associate { k ->
+                        (k.trim().lowercase().takeIf { it in known } ?: bad(SkipWhy.BAD_VALUE, "during_dnd.$k")) to
+                            (str(m, k)?.trim()?.lowercase()?.takeIf { it in known } ?: bad(SkipWhy.BAD_VALUE, "during_dnd.$k"))
+                    }.takeIf { it.isNotEmpty() }?.let(DndChoice::fold)
                 }
-            }.orEmpty()
+            }
             val vibrate = bool(o, "vibrate_only_during_dnd")
-            if (dnd.isEmpty() && vibrate == null) return
+            if (dnd == null && vibrate == null) return
             changes += SetupChange.AlertPatterns(next++, dnd, vibrate)
         }
 

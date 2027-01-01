@@ -2,6 +2,8 @@ package io.github.excusemi.pulsesquared.remotehelp
 
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import org.avmedia.gshockapi.AppNotification
+import org.avmedia.gshockapi.NotificationType
 
 /**
  * The `buzz` command: n call notifications ("Buzz test") to the watch, [gapMs] apart, each with an id by [mode], then a
@@ -28,6 +30,10 @@ object RemoteBuzz {
 
     /** The text of buzz [i] (from 0): a test line for the developer, not a screen text. */
     fun line(i: Int, a: Args): String = "${i + 1}/${a.n} ${a.mode.name.lowercase()}"
+
+    /** Buzz [i]: [TITLE] first, the only words the watch's list shows. */
+    fun message(i: Int, a: Args, id: Int, now: String): AppNotification =
+        AppNotification.create(NotificationType.PHONE_CALL, now, TITLE, line(i, a), "").copy(id = id)
 
     /** The id of each buzz: new ids each, one id for all, or two ids in turn. */
     fun ids(mode: Mode, n: Int, next: () -> Int): List<Int> = when (mode) {

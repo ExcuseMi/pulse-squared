@@ -95,18 +95,17 @@ object SetupWords {
                 res.getString(R.string.si_line_sets, names) + " · " + res.getString(if (c.routine.on) R.string.si_on else R.string.si_starts_off))
         }
         is SetupChange.RoutineChange -> SetupRowUi(c.id, res.getString(if (c.isNew) R.string.si_new_routine else R.string.si_change, c.routine.name ?: res.getString(R.string.si_unnamed_routine)),
-            res.getString(if (c.routine.on) R.string.si_on else R.string.si_starts_off),
+            res.getString(if (c.routine.on) R.string.si_on else R.string.si_starts_off) +
+                if (io.github.excusemi.pulsesquared.setupimport.SetupFormat.sendsOut(c.routine)) " · " + res.getString(R.string.si_sends_out) else "",
             c.unmatched.takeIf { it.isNotEmpty() }?.let { u -> res.getString(R.string.si_unmatched, u.joinToString(", ") { it.label.ifBlank { it.id } }) })
         is SetupChange.AlertPatterns -> SetupRowUi(c.id, res.getString(R.string.si_change, res.getString(R.string.bz_title)),
-            (if (c.dnd.isEmpty()) "" else res.getString(R.string.bz_dnd) + ": ") + patternsLine(res, c))
+            patternsLine(res, c))
     }
 
-    /** "Normal: Only in the list, Important: Only in the list, Vibrate only during Do Not Disturb: on". */
-    private fun patternsLine(res: Resources, c: SetupChange.AlertPatterns): String {
-        val name = { id: String -> io.github.excusemi.pulsesquared.ui.patterns.PatternText.name(res, io.github.excusemi.pulsesquared.notifications.BuzzPattern(id, 0)) }
-        return (c.dnd.map { (id, to) -> "${name(id)}: ${name(to)}" } +
-            listOfNotNull(c.vibrateOnly?.let { res.getString(R.string.bz_dnd_vibrate) + ": " + res.getString(if (it) R.string.si_on else R.string.si_off) })).joinToString(", ")
-    }
+    /** "During Do Not Disturb: Buzz at most, Vibrate only during Do Not Disturb: on". */
+    private fun patternsLine(res: Resources, c: SetupChange.AlertPatterns): String =
+        listOfNotNull(c.dnd?.let { res.getString(R.string.bz_dnd) + ": " + io.github.excusemi.pulsesquared.ui.patterns.PatternText.dnd(res, it) },
+            c.vibrateOnly?.let { res.getString(R.string.bz_dnd_vibrate) + ": " + res.getString(if (it) R.string.si_on else R.string.si_off) }).joinToString(", ")
 
     fun skipped(res: Resources, s: Skipped): SkippedRowUi {
         val part = when (s.kind) {

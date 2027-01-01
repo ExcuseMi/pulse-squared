@@ -60,9 +60,10 @@ class WatchDrawingScreenshotTest : ScreenshotTest() {
     }
 
     @Test fun everyH5600FamilyHasALook() {
-        assertEquals(listOf("DW-GH5600", "GBX-H5600", "DW-H5600", "GM-H5600"), H5600Looks.FAMILIES)
+        assertEquals(listOf("GBX-H5600", "DW-H5600", "GM-H5600"), H5600Looks.FAMILIES)
         assertTrue(H5600Looks.neutral("CASIO GM-H5600")!!.metalBezel)
-        assertEquals(H5600Looks.Neutral, H5600Looks.neutral("CASIO DW-GH5600"))
+        // A name that only holds "H5600" is no family watch: no drawing of ours.
+        for (other in listOf("CASIO DW-GH5600", "CASIO GM-GH5600")) assertEquals(other, null, H5600Looks.neutral(other))
         assertEquals("GBX-H5600", H5600Looks.family("GBX-H5600KI-5"))
         assertEquals(null, H5600Looks.neutral("CASIO GW-B5600"))
         // Every version has its own colours, the metal-bezel one its brushed bezel.
@@ -98,4 +99,52 @@ class WatchDrawingScreenshotTest : ScreenshotTest() {
     @Test fun closeUp() = snapBoth("watch_drawing_lcd_3586") { CloseUp() }
 
     @Test fun allModels() = snapBoth("watch_drawing_all_models") { AllModels() }
+
+    /** Each version and each family's neutral look: code, colours, family. */
+    private val looks by lazy {
+        variants.map { Triple(it.code, WatchColors.of(it.colors), H5600Looks.family(it.code)) } +
+            H5600Looks.FAMILIES.map { Triple("$it, unknown", H5600Looks.neutral(it)!!, it) }
+    }
+
+    /** The looks of [family] at the sizes of the lists (24 to 48 dp) and of the Watch tab's header (72 dp), a row each. */
+    @Composable private fun SmallSizes(family: String) = Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        looks.filter { it.third == family }.forEach { (name, colors, _) ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                listOf(24, 32, 40, 48, 72).forEach { WatchDrawing(size = it.dp, colors = colors, family = family) }
+                Text(name, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+
+    @Test fun smallGbx() = snapBoth("watch_drawing_versions_small_gbx") { SmallSizes("GBX-H5600") }
+    @Test fun smallDw() = snapBoth("watch_drawing_versions_small_dw") { SmallSizes("DW-H5600") }
+    @Test fun smallGm() = snapBoth("watch_drawing_versions_small_gm") { SmallSizes("GM-H5600") }
+
+    /** The looks of one family, large. */
+    @OptIn(ExperimentalLayoutApi::class)
+    @Composable private fun Large(family: String, size: Int = 186) = FlowRow(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        looks.filter { it.third == family }.forEach { (name, colors, _) ->
+            Column(Modifier.width((size + 4).dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                WatchDrawing(size = size.dp, colors = colors, family = family)
+                Text(name, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+            }
+        }
+    }
+
+    @Test fun largeGbx() = snapBoth("watch_drawing_versions_gbx") { Large("GBX-H5600") }
+    @Test fun largeDw() = snapBoth("watch_drawing_versions_dw") { Large("DW-H5600", size = 124) }
+    @Test fun largeGm() = snapBoth("watch_drawing_versions_gm") { Large("GM-H5600") }
+
+    /** The GBX-H5600KI-5 at the sizes that show the line round the display (64 dp and up), to zoom in on at each density. */
+    @Composable private fun FrameLine() = Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val colors = WatchColors.of(variants.single { it.code == "GBX-H5600KI-5" }.colors)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf(64, 72, 96, 104).forEach { WatchDrawing(size = it.dp, colors = colors, family = "GBX-H5600") } }
+        WatchDrawing(size = 186.dp, colors = colors, family = "GBX-H5600")
+    }
+
+    @Test fun frameLine420() = snapBoth("watch_drawing_frame_420") { FrameLine() }
+    @org.robolectric.annotation.Config(qualifiers = "w412dp-h915dp-480dpi")
+    @Test fun frameLine480() = snapBoth("watch_drawing_frame_480") { FrameLine() }
+    @org.robolectric.annotation.Config(qualifiers = "w412dp-h915dp-560dpi")
+    @Test fun frameLine560() = snapBoth("watch_drawing_frame_560") { FrameLine() }
 }

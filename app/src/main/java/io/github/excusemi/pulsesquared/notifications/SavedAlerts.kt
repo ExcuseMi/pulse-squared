@@ -1,0 +1,123 @@
+package io.github.excusemi.pulsesquared.notifications
+
+import android.content.Context
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import com.google.gson.JsonPrimitive
+import io.github.excusemi.pulsesquared.insights.InsightsSettings
+import io.github.excusemi.pulsesquared.log.AppLog
+import io.github.excusemi.pulsesquared.log.LogSource
+import io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider
+import io.github.excusemi.pulsesquared.routine.store.RoutineStore
+import io.github.excusemi.pulsesquared.surf.SurfStore
+import io.github.excusemi.pulsesquared.watch.AppStores
+import io.github.excusemi.pulsesquared.watch.KeyValueStore
+
+/**
+ * What versions before 0.1.525 saved as Important or Urgent is rewritten to Buzz ([BuzzPattern.current]), so what is
+ * kept is what plays: the routines' steps, the surf alert, the insights and the choice for Do Not Disturb. At the app's
+ * start before anything reads them, and after a restore. Only those values change; nothing to change writes nothing.
+ * Each file whole or not at all: one that fails stays as it was, and its older ids still read as Buzz.
+ */
+object SavedAlerts {
+    /** What was rewritten: how many of each older id, and the choices for Do Not Disturb made one. */
+    class Count {
+        val ids = java.util.TreeMap<String, Int>()
+        var dnd: DndChoice? = null
+        val failed = mutableListOf<String>()
+        val any: Boolean get() = ids.isNotEmpty() || dnd != null || failed.isNotEmpty()
+
+        fun add(other: Count) {
+            other.ids.forEach { (k, n) -> ids.merge(k, n, Int::plus) }
+            other.dnd?.let { dnd = it }
+            failed += other.failed
+        }
+
+        fun line(): String = "Alerts saved by an older version: " + (listOfNotNull(
+            ids.entries.joinToString(", ") { "${it.value} ${it.key}" }.ifEmpty { null }?.let { "$it now buzz" },
+            dnd?.let { "during Do Not Disturb now ${it.key}" }) + failed.map { "$it not rewritten, read as buzz" }).joinToString("; ")
+    }
+
+    /** Whether a step's param holds one of these ids: the app's own steps. A plugin's are known once it runs ([plugins]). */
+    private val own: (String, String) -> Boolean = { key, param -> key.startsWith("app:") && param in AutomationsProvider.PATTERN_FIELDS }
+
+    /** The routines file [text] with the older ids rewritten and nothing else; null when it has none, or does not read. Pure. */
+    fun routines(text: String, count: Count, isPattern: (String, String) -> Boolean = own): String? = runCatching {
+        val root = JsonParser.parseString(text).asJsonObject
+        val found = Count()
+        root.getAsJsonArray("routines")?.forEach { r ->
+            (r as? JsonObject)?.get("steps")?.takeIf { it.isJsonArray }?.asJsonArray?.forEach { s ->
+                val key = (s as? JsonObject)?.get("key")?.takeIf { it.isJsonPrimitive }?.asString ?: return@forEach
+                val args = s.get("args") as? JsonObject ?: return@forEach
+                for (param in args.keySet().toList()) if (isPattern(key, param)) value(args.get(param), found)?.let { args.add(param, it) }
+            }
+        }
+        if (found.ids.isEmpty()) null else root.toString().also { count.add(found) }
+    }.getOrNull()
+
+    /** A step's id, alone or in a list of one; null: nothing to rewrite. */
+    private fun value(e: JsonElement, count: Count): JsonElement? = when {
+        e.isJsonPrimitive -> old(e.asString, count)?.let(::JsonPrimitive)
+        e.isJsonArray && e.asJsonArray.size() == 1 && e.asJsonArray[0].isJsonPrimitive ->
+            old(e.asJsonArray[0].asString, count)?.let { com.google.gson.JsonArray().apply { add(it) } }
+        else -> null
+    }
+
+    private fun old(id: String?, count: Count): String? {
+        if (id == null || id !in BuzzPattern.OLD) return null
+        count.ids.merge(id, 1, Int::plus)
+        return BuzzPattern.current(id)
+    }
+
+    /** The surf alert's choice per spot, and the choices for Do Not Disturb of before as the one they are now; one write. */
+    fun settings(kv: KeyValueStore, count: Count) {
+        val found = Count()
+        val out = LinkedHashMap<String, String?>()
+        runCatching {
+            JsonParser.parseString(kv.get(SurfStore.PREFS) ?: return@runCatching).asJsonObject.let { all ->
+                var changed = false
+                for (spot in all.keySet()) (all.get(spot) as? JsonObject)?.let { o ->
+                    old(o.get("pattern")?.takeIf { it.isJsonPrimitive }?.asString, found)?.let { o.addProperty("pattern", it); changed = true }
+                }
+                if (changed) out[SurfStore.PREFS] = all.toString()
+            }
+        }
+        kv.get(BuzzPatterns.DND_KEY)?.takeIf { DndChoice.named(it) == null }?.let {
+            val now = BuzzPatterns(kv).dnd()
+            // Said on the Alerts page until the person picks.
+            out[BuzzPatterns.QUIETER_KEY] = "on".takeIf { BuzzPatterns(kv).dndQuieter() }
+            out[BuzzPatterns.DND_KEY] = now.key.takeIf { now != DndChoice.ALWAYS }
+            found.dnd = now
+        }
+        if (out.isEmpty()) return
+        runCatching { kv.putAll(out) }.onSuccess { count.add(found) }.onFailure { count.failed += "the settings (${it.javaClass.simpleName})" }
+    }
+
+    /** The morning readiness' and the week's choice; one write. */
+    fun insights(prefs: android.content.SharedPreferences, count: Count) {
+        val found = Count()
+        val edit = prefs.edit()
+        for (k in listOf(InsightsSettings.KEY_PATTERN, InsightsSettings.KEY_WEEKLY_PATTERN))
+            old(runCatching { prefs.getString(k, null) }.getOrNull(), found)?.let { edit.putString(k, it) }
+        if (found.ids.isEmpty()) return
+        if (runCatching { edit.commit() }.getOrDefault(false)) count.add(found) else count.failed += "the insights"
+    }
+
+    /** All of them; the App log line, null when nothing was to do. */
+    fun run(context: Context, kv: KeyValueStore = AppStores.LocalKeyValueStore(context.applicationContext)): String? {
+        val count = Count()
+        // The store rewrites its file before it reads it: this one's counts are from there.
+        runCatching { count.add(RoutineStore.of(context).takeUpgraded()) }.onFailure { count.failed += "the routines (${it.javaClass.simpleName})" }
+        runCatching { settings(kv, count) }.onFailure { count.failed += "the settings (${it.javaClass.simpleName})" }
+        runCatching { insights(context.applicationContext.getSharedPreferences(InsightsSettings.FILE, Context.MODE_PRIVATE), count) }
+            .onFailure { count.failed += "the insights (${it.javaClass.simpleName})" }
+        return if (count.any) count.line() else null
+    }
+
+    /** The steps of plugins, once their params are known ([isPattern]). */
+    fun plugins(store: RoutineStore, isPattern: (String, String) -> Boolean) {
+        val count = store.upgradePlugins(isPattern)
+        if (count.any) AppLog.log(LogSource.App, count.line())
+    }
+}

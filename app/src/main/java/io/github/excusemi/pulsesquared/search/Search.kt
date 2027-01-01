@@ -68,7 +68,7 @@ object SearchSynonyms {
         listOf("mail", "email", "e-mail", "inbox", "gmail"),
         listOf("driving", "car", "rijden", "auto", "android auto", "fahren"),
         listOf("profile", "profiel", "you", "jij", "weight", "gewicht", "height", "lengte", "profil", "größe"),
-        listOf("pattern", "patterns", "patroon", "patronen", "muster", "signalmuster"),
+        listOf("pattern", "patterns", "alerts", "patroon", "patronen", "waarschuwingen", "muster", "signalmuster", "signale"),
         listOf("pause", "paused", "pauze", "pauzeren", "gepauzeerd", "meeting", "vergadering", "quiet", "stil", "pausieren", "pausiert", "besprechung"),
         listOf("skip", "overslaan", "sla over", "überspringen"),
         listOf("tomorrow", "morgen"),

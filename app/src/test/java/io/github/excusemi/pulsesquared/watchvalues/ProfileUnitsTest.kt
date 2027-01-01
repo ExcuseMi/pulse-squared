@@ -37,7 +37,7 @@ class ProfileUnitsTest {
         assertEquals(listOf("energy_unit"), section.settings.map { it.id })
         assertEquals("The app shows energy in the same unit.", section.note)
         assertFalse("energy_unit" in NightGuard.GUARDED)
-        assertEquals(setOf("button_tone", "button_vibration"), WatchSettingRegistry.UNVERIFIED)
+        assertEquals(setOf("button_tone", "button_vibration", "notification_popup_size"), WatchSettingRegistry.UNVERIFIED)
     }
 
     @Test fun eachReadOfANewValueAndEachWriteIsOneLogLine() {

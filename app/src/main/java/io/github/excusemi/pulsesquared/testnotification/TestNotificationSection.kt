@@ -81,7 +81,7 @@ class TestNotificationViewModel @Inject constructor(
 
     fun send() {
         // The time is the moment of sending, as for a phone notification.
-        val f = _ui.value.form.copy(timestamp = TestNotificationForm.now())
+        val f = _ui.value.form.toSend(context)
         if (_ui.value.sending || f.problem != null) return
         _ui.value = _ui.value.copy(sending = true, result = null)
         viewModelScope.launch(Dispatchers.IO) {
@@ -132,6 +132,10 @@ private val TYPES = listOf(
     NotificationType.CALENDAR to R.string.testnotif_type_calendar,
     NotificationType.EMAIL_SMS to R.string.testnotif_type_email_sms,
 )
+
+/** The form as it goes out: the type in words and the time filled in. */
+internal fun TestNotificationForm.toSend(context: Context): TestNotificationForm =
+    copy(timestamp = TestNotificationForm.now(), typeName = TYPES.firstOrNull { it.first == type }?.let { context.getString(it.second) }.orEmpty())
 
 @Composable
 fun TestNotificationContent(ui: TestNotificationUi, onChange: (TestNotificationForm) -> Unit = {}, onSend: () -> Unit = {}) {

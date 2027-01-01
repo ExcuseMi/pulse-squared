@@ -13,7 +13,7 @@ data class WatchNotification(
     val time: LocalDateTime = LocalDateTime.now(),
 )
 
-/** The icon the watch shows. */
+/** What it is about. How the watch alerts, and its icon, come from the routine that shows it (On the watch). */
 enum class NotificationKind { MESSAGE, CALENDAR, EMAIL, CALL, GENERIC }
 
 /** Something a plugin asks the watch to do. */

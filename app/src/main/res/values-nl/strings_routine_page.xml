@@ -201,7 +201,7 @@
     <string name="rt_sg_ntfy">ntfy-berichten</string>
     <string name="rt_sg_ntfy_about">Berichten van de topics die je kiest, niet terwijl je slaapt</string>
     <string name="rt_sg_ntfy_urgent">Dringende ntfy-berichten</string>
-    <string name="rt_sg_ntfy_urgent_about">Dringende berichten, ook \'s nachts, met het dringende patroon</string>
+    <string name="rt_sg_ntfy_urgent_about">Dringende berichten, ook \'s nachts</string>
     <string name="rt_sg_email">Nieuwe e-mail</string>
     <string name="rt_sg_email_about">Wie schreef en het onderwerp, niet terwijl je slaapt</string>
     <string name="rt_sg_plugin">Berichten van %1$s</string>

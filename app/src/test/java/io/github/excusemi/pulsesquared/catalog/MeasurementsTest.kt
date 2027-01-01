@@ -34,6 +34,25 @@ class MeasurementsTest {
         assertEquals("3586", "gbx_h5600", FamilyProfiles.family(profiles, "CASIO GBX-H5600")?.id)
     }
 
+    /** Every supported model has its family: the GM-H5600 with its manual's module, buttons, pairing steps and its two versions. */
+    @Test fun everySupportedModelHasItsFamily() {
+        for (name in io.github.excusemi.pulsesquared.watch.WatchSupport.SUPPORTED) {
+            val f = FamilyProfiles.family(profiles, "CASIO $name")
+            assertEquals(name, listOf(name), f?.match)
+            assertTrue(name, f!!.variants.isNotEmpty() && f.variants.all { it.code.startsWith(name.substringBefore("-H5600") + "-H5600") })
+            assertEquals(name, listOf("usb", "solar"), f.battery?.charging)
+        }
+        val gm = FamilyProfiles.family(profiles, "CASIO GM-H5600")!!
+        assertEquals("gm_h5600", gm.id)
+        assertEquals("3577", gm.module)
+        assertEquals(mapOf("A" to "upper left", "B" to "upper right", "C" to "lower left", "D" to "lower right"), gm.buttons)
+        assertEquals(listOf("GM-H5600-1", "GM-H5600-9"), gm.variants.map { it.code })
+        assertTrue(gm.variants.all { it.colors.metalBezel && it.nameNl != null })
+        assertTrue(gm.pairing.size >= 5 && gm.pairing.all { !it.text.isNullOrBlank() && !it.lang["nl"].isNullOrBlank() && !it.lang["de"].isNullOrBlank() })
+        // A name that only looks like one of the family has no entry.
+        for (other in listOf("CASIO DW-GH5600", "CASIO GM-GH5600")) assertEquals(other, null, FamilyProfiles.family(profiles, other))
+    }
+
     @Test fun aRequirementOnAnUnknownSettingAndAStepWithAnUnknownButtonFail() {
         val bad = builtIn.replace("\"in\": \"hr_measurement\"", "\"in\": \"hr_tracking\"").replace("\"press\": \"C\"", "\"press\": \"E\"")
         val p = FamilyProfiles.problems(FamilyProfiles.parse(bad))

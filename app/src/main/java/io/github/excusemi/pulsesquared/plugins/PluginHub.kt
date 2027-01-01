@@ -622,6 +622,13 @@ class PluginHub @Inject constructor(
         sendBuzz(address, id, title, text, reason)
 
     /**
+     * One ring of the wake-up on [address]: an incoming call alert with its own [id], [line1] and [line2] on the watch's
+     * pop-up ([sendBuzz]). The watch vibrates up to 20 s for it; [deleteBuzz] ends it and marks its line read.
+     */
+    suspend fun ringWatch(address: String, id: Int, line1: String, line2: String): Boolean =
+        sendBuzz(address, id, line2, line2, WAKE_UP_BUZZ, ringAs = line1)
+
+    /**
      * Removes the buzz entry [id] from [address]'s list when the buzzing ends ([reason] as for [buzzWatch]). True when
      * the delete was written. It goes through a watch in a measurement or exercise screen as the buzz did, so the
      * entry does not stay on the watch and the caller does not wait for the watch to be free.

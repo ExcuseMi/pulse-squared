@@ -61,6 +61,15 @@ class SearchIndexTest {
         assertTrue(find("Alert pattern").any { it.key == "testnotif/pattern" && it.route == Screens.TestNotification.route })
     }
 
+    /** The text direction and the pop-up size are on Alerts, once each. */
+    @Test fun theNotificationTextSettingsOpenAlerts() {
+        for ((q, id) in listOf("Text direction" to "notification_language", "Pop-up size" to "notification_popup_size")) {
+            val row = find(q).single { it.key == SearchKeys.catalog(id) }
+            assertEquals(Screens.BuzzPatterns.route, row.route)
+            assertEquals(listOf("Watch", "Messages to the watch", "Alerts", "Notification text"), row.path)
+        }
+    }
+
     @Test fun theCatalogIsFoundWithoutAnyWorkOfItsOwn() {
         // Every catalog setting this watch has is in the index, with its option values.
         val light = find("Light duration").first()
@@ -198,6 +207,9 @@ class SearchIndexTest {
 
     @Test fun onlyInTheListIsAPatternToFind() {
         assertTrue(find("only in the list").any { it.key == "buzz/list" })
+        assertTrue(find("ring like a call").any { it.key == "buzz/ring" })
+        // The older names still find the page.
+        for (old in listOf("alert patterns", "important", "urgent")) assertTrue(old, find(old).any { it.key == "device/buzz_patterns" })
     }
 
     @Test fun kindsByNameRoutinesConditionsPluginsPlaces() {
@@ -274,7 +286,7 @@ class SearchIndexTest {
         assertTrue("weekend", find("weekend").any { it.key == "settings/days_off" })
     }
 
-    /** #3: Notifications and Alert patterns on the Watch tab, Places, Connections and Plugins in App settings; the Routines tab has the routines. */
+    /** #3: Notifications and Alerts on the Watch tab, Places, Connections and Plugins in App settings; the Routines tab has the routines. */
     @Test fun everythingIsFoundInItsNewPlace() {
         fun first(q: String) = find(q).first()
         // Phone notifications are routines: the hit is on the Routines tab, none on the Watch tab without its row.
@@ -282,7 +294,7 @@ class SearchIndexTest {
         assertEquals(listOf("Routines"), find("Notifications").first { it.key == "routines/phone_notifications" }.path)
         assertTrue(find("Notifications").none { it.key == "device/notifications" })
         assertEquals(listOf("Watch", "Messages to the watch"), index().first { it.key == "device/buzz_patterns" }.path)
-        assertEquals(listOf("Watch", "Messages to the watch", "Alert patterns"), first("only in the list").path)
+        assertEquals(listOf("Watch", "Messages to the watch", "Alerts"), first("only in the list").path)
         assertEquals(listOf("App settings", "Places and connections"), index().first { it.key == "settings/places" }.path)
         assertEquals(listOf("App settings", "Places and connections"), index().first { it.key == "settings/connections" }.path)
         assertEquals(listOf("App settings", "Places and connections"), index().first { it.key == "settings/plugins" }.path)

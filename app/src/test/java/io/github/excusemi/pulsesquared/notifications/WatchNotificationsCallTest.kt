@@ -161,22 +161,6 @@ class WatchNotificationsCallTest {
         assertEquals(listOf("text Later"), lib.wire.toList())
     }
 
-    /** A buzz again of a call that waits for the next link when the call ends is dropped as its first text is. */
-    @Test(timeout = 20_000) fun aBuzzAgainNeverOutlivesItsCall(): Unit = runBlocking {
-        val again = CompletableDeferred<Unit>()
-        val w = WatchNotifications(
-            WatchNotificationList(Mem()), sendRaw = { sent += it; if (sent.size == 2) { again.complete(Unit); kotlinx.coroutines.awaitCancellation() }; NotificationSender.Outcome.SENT },
-            deleteRaw = { deleted += it; NotificationSender.Outcome.SENT }, connected = { true }, log = { lines += it }, now = { at(9) }, zone = { zone },
-            gapMs = 0, buzzWait = {}, phoneNow = { emptyList() },
-        )
-        w.send(call(), BuzzPattern(BuzzPattern.URGENT, 3))
-        again.await()
-        w.removed(key)
-        assertEquals(1, deleted.size)
-        kotlinx.coroutines.withTimeout(5_000) { while (lines.none { "written again" in it }) kotlinx.coroutines.delay(5) }
-        assertEquals("the write that waited was dropped and no more followed", 2, sent.size)
-    }
-
     @Test fun otherNotificationsAreNotTouchedByACallsEnd(): Unit = runBlocking {
         val w = watch()
         w.send(AppNotification(NotificationType.MESSAGE, "20261201T090000", "Chat", "A", "B", key = "0|com.example.chat|1|null|10"))

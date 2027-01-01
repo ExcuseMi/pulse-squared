@@ -65,7 +65,8 @@ import kotlin.math.abs
  * sleep; under it the clock times, on the right time asleep and score. [opened] (the night in the card above) is
  * highlighted and compared with the average of the others in one line under the bars. A tap on a row shows that night.
  * With [cap], only the newest [cap] rows (and the opened one) until "Show all". Nights without totals are left out;
- * nothing at all without any.
+ * nothing at all without any. A choice above the rows, "How long" (this, the default) or "When" ([WhenRows]: the same
+ * nights by the clock); the period and the opened night are the page's and stay when switching.
  */
 @Composable
 fun SleepCompareCard(nights: List<NightRow>, today: LocalDate, days: Int, opened: String?, cap: Int? = null, onOpenHistory: (() -> Unit)? = null, onOpen: (String) -> Unit) {
@@ -96,6 +97,8 @@ fun SleepCompareCard(nights: List<NightRow>, today: LocalDate, days: Int, opened
     val names = (NightCompareModel.ORDER).associateWith { stageName(it) }
     val colors = NightCompareModel.ORDER.associateWith { stageColor(it) } + ("asleep" to Sw.colors.sleep)
     val openLabel = stringResource(R.string.sleep_compare_open)
+    var byClock by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val whenNights = androidx.compose.runtime.remember(nights, today, days) { io.github.excusemi.pulsesquared.history.NightWhenModel.of(nights, today, days) }
     SwCard(modifier = Modifier.testTag("sleep-compare")) {
         // The nights' history on a longer period: History with a chevron.
         SectionLabel(stringResource(R.string.sleep_nights_title), dot = Sw.colors.sleep, action = onOpenHistory?.let { o -> {
@@ -105,7 +108,14 @@ fun SleepCompareCard(nights: List<NightRow>, today: LocalDate, days: Int, opened
                 io.github.excusemi.pulsesquared.ui.today.OpenHint()
             }
         } })
-        Column {
+        // How long each night was, or when it was: one at a time, never both in one drawing.
+        if (whenNights != null) androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().testTag("sleep-compare-choice"), horizontalArrangement = Arrangement.End) {
+            io.github.excusemi.pulsesquared.ui.design.LabelAction(stringResource(R.string.sleep_nights_how_long), { byClock = false }, selected = !byClock)
+            io.github.excusemi.pulsesquared.ui.design.LabelAction(stringResource(R.string.sleep_nights_when), { byClock = true }, selected = byClock)
+        }
+        if (byClock && whenNights != null) {
+            WhenRows(whenNights, opened, if (capped) cap else null, onOpen)
+        } else Column {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
                 Text(asleepHead, style = headStyle, color = muted, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(totalW))
@@ -152,12 +162,88 @@ fun SleepCompareCard(nights: List<NightRow>, today: LocalDate, days: Int, opened
         }
         // Only the stages the bars draw: nights without stages are one colour, and then there is no key.
         val drawn = NightCompareModel.ORDER.filter { s -> c.rows.any { r -> r.minutes.any { it.first == s && it.second > 0 } } }
-        if (drawn.isNotEmpty()) Legend(drawn, names, colors)
-        opened?.let { NightCompareModel.insight(c, it) }?.let { i ->
+        if (drawn.isNotEmpty() && !(byClock && whenNights != null)) Legend(drawn, names, colors)
+        if (!(byClock && whenNights != null)) opened?.let { NightCompareModel.insight(c, it) }?.let { i ->
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text(stringResource(R.string.sleep_compare_versus, dayLabel(c.rows.first { it.date == opened }, locale)), style = MaterialTheme.typography.labelMedium, color = muted)
             insightLines(i, names, words).forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
         }
+    }
+}
+
+/**
+ * The nights by the clock: per evening one bar from falling asleep to waking up on one clock axis (its first and last
+ * hour above the rows), the usual falling asleep and waking up as a thin line through the rows and in words under them.
+ * An evening without a stored night is an empty row. A tap on a night shows it at the top, as in "How long".
+ * With [cap], only the newest [cap] evenings (and the opened one).
+ */
+@Composable
+private fun WhenRows(w: io.github.excusemi.pulsesquared.history.NightWhen, opened: String?, cap: Int?, onOpen: (String) -> Unit) {
+    val h24 = hour24()
+    val locale = LocalConfiguration.current.locales[0]
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    fun clock(afterNoon: Int) = io.github.excusemi.pulsesquared.history.NightWhenModel.time(afterNoon).let { ClockText.time(it.first, it.second, h24, locale) }
+    val rows = if (cap == null) w.rows else w.rows.filterIndexed { i, r -> i < cap || (r.date != null && r.date == opened) }
+    val dayStyle = MaterialTheme.typography.labelMedium
+    fun day(r: io.github.excusemi.pulsesquared.history.WhenRow) = r.evening.format(DateText.pattern(locale, DateText.WEEKDAY_DAY))
+    val dayW = with(density) { rows.maxOf { measurer.measure(day(it), dayStyle).size.width }.toDp() }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val chosen = MaterialTheme.colorScheme.surfaceContainerHigh
+    val bar = Sw.colors.sleep
+    val mark = MaterialTheme.colorScheme.outline
+    val openLabel = stringResource(R.string.sleep_compare_open)
+    val none = stringResource(R.string.sleep_when_no_night)
+    Column(Modifier.testTag("sleep-when")) {
+        // The axis: its first and last hour over the ends of the bars' room.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).clearAndSetSemantics { }) {
+            Spacer(Modifier.width(dayW + GAP.dp))
+            Text(clock(w.axisFrom), style = MaterialTheme.typography.labelSmall, color = muted, maxLines = 1)
+            Spacer(Modifier.weight(1f))
+            Text(clock(w.axisTo), style = MaterialTheme.typography.labelSmall, color = muted, maxLines = 1)
+        }
+        rows.forEach { r ->
+            val from = r.from
+            val to = r.to
+            val times = if (from != null && to != null) stringResource(R.string.sleep_from_to, clock(from), clock(to)) else null
+            val longDay = r.evening.format(DateText.pattern(locale, DateText.LONG_WEEKDAY_DAY_MONTH))
+            val description = listOf(longDay, times ?: none).joinToString(", ")
+            val isOpen = r.date != null && r.date == opened
+            val date = r.date
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                    .then(if (isOpen) Modifier.background(track) else Modifier)
+                    .then(if (date != null) Modifier.clickable { onOpen(date) } else Modifier)
+                    .testTag("when-${r.evening}")
+                    .clearAndSetSemantics {
+                        contentDescription = description
+                        if (date != null) { selected = isOpen; onClick(openLabel) { onOpen(date); true } }
+                    }
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(day(r), style = dayStyle, color = if (times != null) MaterialTheme.colorScheme.onSurface else muted, maxLines = 1, modifier = Modifier.width(dayW))
+                    Spacer(Modifier.width(GAP.dp))
+                    Canvas(Modifier.weight(1f).height(BAR_H.dp)) {
+                        fun x(m: Int) = io.github.excusemi.pulsesquared.history.NightWhenModel.at(w, m) * size.width
+                        // The room of the night: a quiet track, so an empty evening reads as empty, not as a night of no length.
+                        drawRoundRect(if (isOpen) chosen else track, Offset(0f, size.height * 0.35f), Size(size.width, size.height * 0.3f), CornerRadius(size.height * 0.15f))
+                        if (from != null && to != null) {
+                            val left = x(from)
+                            drawRoundRect(bar, Offset(left, 0f), Size((x(to) - left).coerceAtLeast(size.height), size.height), CornerRadius(size.height / 2f))
+                        }
+                        // The usual falling asleep and waking up: a thin line over the row.
+                        listOfNotNull(w.usualFrom, w.usualTo).forEach { u -> drawLine(mark, Offset(x(u), -3.dp.toPx()), Offset(x(u), size.height + 3.dp.toPx()), 1.dp.toPx()) }
+                    }
+                }
+                Text(times ?: none, style = SwType.small, color = muted, modifier = Modifier.padding(start = dayW + GAP.dp, top = 2.dp))
+            }
+        }
+        val uf = w.usualFrom
+        val ut = w.usualTo
+        if (uf != null && ut != null) Text(stringResource(R.string.sleep_when_usual, clock(uf), clock(ut)), style = SwType.small, color = muted,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp).testTag("sleep-when-usual"))
     }
 }
 

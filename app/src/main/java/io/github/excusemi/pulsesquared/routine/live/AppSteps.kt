@@ -88,9 +88,9 @@ object AppSteps {
             val n = PluginHub.toAppNotification(WatchNotification(NotificationKind.GENERIC, app, title, text), Glance.Kind.ROUTINE, app).copy(key = key)
             // A silent update is the same entry, as with a forwarded notification ([forward]).
             val recorded = !(ctx.update && ctx.trigger.key == B.NOTIFICATION)
-            val waits = io.github.excusemi.pulsesquared.data.repository.Watches.of(address)?.notificationsWait == true || WatchNotifications.forWatch(address)?.putBackAhead() == true
+            val waits = io.github.excusemi.pulsesquared.data.repository.Watches.of(address)?.notificationsWait == true || WatchNotifications.forWatch(address)?.let { it.putBackAhead() || ((ctx.silent || ctx.update) && it.rings(key)) } == true
             val out = handoff.send(record, state, waits, recorded, linkUp = { linkUp(c, address) }, keptId = { WatchNotifications.forWatch(address)?.let { kept(it, key) } ?: 0 }) {
-                WatchNotifications.forWatch(address)?.send(n, AppStores.buzzPatterns(c).get(asked), what = "routine", until = until)
+                WatchNotifications.forWatch(address)?.send(n, AppStores.buzzPatterns(c).get(asked), what = "routine", until = until, source = ctx.routine.id)
                     ?: NotificationSender.Outcome.WRITE_FAILED
             }
             if (out == null) {
@@ -194,7 +194,7 @@ object AppSteps {
         // Only the watches that did not get it lately with this pattern or a stronger one: a routine for watch B still
         // forwards what a routine for watch A just sent there. None connected: guarded by the routine's watch.
         val targets = all.to.ifEmpty { listOf(ForwardGuard.later(ctx.watch)) }
-        val fresh = forwarded.take(key, targets, pattern.count, now, ctx.update)
+        val fresh = forwarded.take(key, targets, pattern.strength, now, ctx.update)
         if (fresh.isEmpty()) return StepOutcome.done("already_forwarded")
         val way = PhoneMirror.Way.of(posted.n, all.to.size)
         PhoneMirror.forwarded(key, way, ctx.update)

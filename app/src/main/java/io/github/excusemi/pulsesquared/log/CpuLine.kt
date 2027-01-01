@@ -36,7 +36,8 @@ object CpuLine {
     /**
      * The counters at one moment: the clock with the phone's sleep in it, the process's time with its ended threads'.
      * [awakeMs]: the clock that stands still while the phone sleeps, read together with [atMs] (null: not known).
-     * [settings]: the settings writes by what they are about ([io.github.excusemi.pulsesquared.utils.SettingLabels]);
+     * [settingWrites]: how often the settings file was written (several changes that wait go into one write);
+     * [settings]: the changes by what they are about ([io.github.excusemi.pulsesquared.utils.SettingLabels]);
      * [parts]: the time of the parts of the app that are counted ([WorkTime]), the same time as the threads' once more.
      */
     data class Sample(
@@ -108,7 +109,7 @@ object CpuLine {
         return "Processor time: ${seconds(total)} in the last ${(now.atMs - before.atMs) / 60_000} min" +
             (if (parts.isEmpty()) "" else parts.joinToString(", ", prefix = " (", postfix = ")")) +
             "; event history written ${now.historyWrites - before.historyWrites} times, settings ${now.settingWrites - before.settingWrites} times" +
-            (if (written.isEmpty()) "" else " ($written)") + (if (work.isEmpty()) "" else "; coroutine work by part: $work") + awake
+            (if (written.isEmpty()) "" else " (changes: $written)") + (if (work.isEmpty()) "" else "; coroutine work by part: $work") + awake
     }
 
     private const val TOP_ENDED = 3
@@ -170,7 +171,7 @@ object CpuLine {
     }
 
     private fun sample(now: Long, awake: Long) =
-        Sample(now, android.os.Process.getElapsedCpuTime(), tasks(), Events.saves.get(), LocalDataStorage.edits.get(), HashMap(LocalDataStorage.editsOf), WorkTime.all(), awake)
+        Sample(now, android.os.Process.getElapsedCpuTime(), tasks(), Events.saves.get(), LocalDataStorage.fileWrites.get(), HashMap(LocalDataStorage.editsOf), WorkTime.all(), awake)
 
     private fun tasks(): List<Task> {
         val tickMs = 1000 / android.system.Os.sysconf(android.system.OsConstants._SC_CLK_TCK).coerceIn(1, 1000)

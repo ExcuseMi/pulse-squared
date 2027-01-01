@@ -1,30 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Alert patterns: one list, app-wide, of how the watch alerts you (a buzz, or a beep on a watch without vibration). Neutral words: no "buzz". -->
-    <string name="bz_title">Alert patterns</string>
-    <string name="bz_sub">Alerts per app and routine</string>
-    <string name="bz_pattern">Alert pattern</string>
-    <string name="bz_normal">Normal</string>
-    <string name="bz_important">Important</string>
-    <string name="bz_urgent">Urgent</string>
+    <!-- How the watch alerts, the same three choices everywhere: only in the list, a buzz, a ring like a call. The beep line names the row notify_how_calls. -->
+    <string name="bz_title">Alerts</string>
+    <string name="bz_sub">Buzz, ring or only in the list</string>
+    <string name="bz_pattern">On the watch</string>
+    <string name="bz_normal">Buzz</string>
+    <string name="bz_ring">Ring like a call</string>
     <string name="bz_list">Only in the list</string>
     <string name="bz_none">None</string>
-    <string name="bz_list_line">Not on the screen, no buzz or sound</string>
-    <plurals name="bz_n">
-        <item quantity="one">Once</item>
-        <item quantity="other">%1$d times</item>
-    </plurals>
-    <string name="bz_line">%1$s (%2$s)</string>
-    <string name="bz_note">How often the watch alerts you. During Do Not Disturb, phone notifications follow your phone; the choice is for what the app sends. Beep or vibrate is set in Sound and vibration.</string>
-    <string name="bz_row">%1$s. During Do Not Disturb: %2$s</string>
+    <string name="bz_list_line">No buzz, not on the screen</string>
+    <string name="bz_normal_line">One short buzz</string>
+    <string name="bz_ring_line">Up to 20 seconds, the Light button stops it. Beeps too with the sound on for calls</string>
+    <string name="bz_ring_unchecked">Not checked on this model yet</string>
+    <string name="bz_ring_as_buzz">Calls do not vibrate on your watch now, so this plays as Buzz</string>
+    <string name="bz_how_title">What each choice does</string>
+    <string name="bz_how_list">Only in the list: no buzz, and not on the screen. You see it when you look.</string>
+    <string name="bz_how_normal">Buzz: one short buzz.</string>
+    <string name="bz_how_ring">Ring like a call: buzzes for up to 20 seconds, like a phone call. Press the Light button to stop it. The watch shows a phone icon with the message.</string>
+    <string name="bz_how_icon">The message icon stays on until you have read it.</string>
+    <string name="bz_how_beep">With the sound on for calls, a ring beeps too. You can turn that off under Calls, further down this page. That choice is for real phone calls too.</string>
+    <string name="bz_how_stays">The app can\'t remove messages from the list on your watch. You can do that on the watch itself.</string>
     <string name="bz_dnd">During Do Not Disturb</string>
+    <string name="bz_dnd_sub">For what the app sends. Phone notifications follow your phone</string>
+    <string name="bz_dnd_quieter">Some alerts still buzzed during Do Not Disturb before the update. Now they are all only in the list.</string>
     <string name="bz_dnd_group">Do Not Disturb</string>
+    <string name="bz_dnd_always">As always</string>
+    <string name="bz_dnd_buzz">Buzz at most</string>
     <string name="bz_dnd_vibrate">Vibrate only during Do Not Disturb</string>
     <string name="bz_dnd_vibrate_line">The watch does not beep while your phone is on Do Not Disturb; after it, your sound is back</string>
     <string name="bz_sent">Tell the watch when it is sent</string>
     <string name="bz_failed">Tell the watch when it is not sent</string>
     <string name="bz_try">Try on the watch</string>
+    <!-- The second line and the text of the message Try on the watch sends; the first line is the choice, %1$s what it does. -->
+    <string name="bz_try_title">Test message</string>
+    <string name="bz_try_text">%1$s. This is the text.</string>
     <string name="bz_try_away">Connect a watch to try it</string>
-    <string name="bz_try_title">Alert pattern</string>
     <string name="bz_none_tell">Do not tell</string>
 </resources>

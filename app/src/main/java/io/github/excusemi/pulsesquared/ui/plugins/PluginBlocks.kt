@@ -190,8 +190,7 @@ private fun BlockRow(b: UiBlock, onEvent: ((UiEvent) -> Unit)?) {
                 val d = b.value?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()
                 val context = LocalContext.current
                 androidx.compose.runtime.DisposableEffect(Unit) {
-                    val dialog = android.app.DatePickerDialog(context, { _, y, m, day -> open = false; onEvent?.invoke(UiEvent.Input(b.id, LocalDate.of(y, m + 1, day).toString())) },
-                        d.year, d.monthValue - 1, d.dayOfMonth)
+                    val dialog = io.github.excusemi.pulsesquared.ui.design.datePickerDialog(context, d) { open = false; onEvent?.invoke(UiEvent.Input(b.id, it.toString())) }
                     dialog.setOnDismissListener { open = false }
                     dialog.show()
                     onDispose { dialog.setOnDismissListener(null); dialog.dismiss() }

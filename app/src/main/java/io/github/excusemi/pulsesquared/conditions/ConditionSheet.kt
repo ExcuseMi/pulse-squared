@@ -90,7 +90,7 @@ private fun SheetValue(ui: WhenUi, cond: Condition, set: (Condition) -> Unit) {
             var lastDay by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             Column(Modifier.fillMaxWidth().padding(horizontal = Space.inner, vertical = 10.dp)) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    io.github.excusemi.pulsesquared.i18n.WeekDays.of(io.github.excusemi.pulsesquared.i18n.WeekDays.firstDay).forEach { day ->
+                    io.github.excusemi.pulsesquared.i18n.WeekDays.ALL.forEach { day ->
                         SwChip(day.getDisplayName(TextStyle.SHORT, locale).replace(".", ""), day in cond.days) {
                             val next = if (day in cond.days) cond.days - day else cond.days + day
                             lastDay = next.isEmpty()

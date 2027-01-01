@@ -78,6 +78,30 @@ object WhileResolver {
         return WhileDecision(pick, changed, writes, byHand, left, target, key)
     }
 
+    /** The longest a routine whose case stays and whose values are set goes without reading the watch, by day. */
+    const val READ_EVERY_MS = 3_600_000L
+
+    /**
+     * Whether a check of [r] reads the watch's values. Not while nothing can come of it: the case [pick] is the one
+     * of the last check ([last]) and each of its values was written then, or waits for the watch with that value
+     * ([waiting]: the waiting changes, encoded by id). Such a check writes nothing whatever the watch holds; the read
+     * only notices a change made by hand on the watch, so it comes once in [READ_EVERY_MS] ([lastReadMs]: the last
+     * read, null for none in this process) and never in the quiet night ([quiet]). An older change of another value
+     * that waits is looked at by day (it is dropped against what the watch holds, [staleWaiting]).
+     * Field 0.1.520: the check after each health read read 0x13 and 0x42, 3 to 4 times an hour all night.
+     */
+    /** Under this the time of a routine's last read of [watch] is kept: each link ([link]: its number, null without one) has its own, so the first check on a new link reads (the watch may have been changed or reset while away). */
+    fun readKey(watch: String, routine: String, link: Int?): String = "$watch/$routine/${link ?: "-"}"
+
+    fun readsWatch(r: WhileRoutine, pick: Pick<Map<String, String>>, last: WhileState, waiting: Map<String, String>, quiet: Boolean, lastReadMs: Long?, nowMs: Long): Boolean {
+        if (last.rule != caseKey(r, pick) || last.line.isBlank()) return true
+        val target = r.values(pick.index).filterValues { it != SettingValue.LEAVE && it.isNotEmpty() }
+        if (target.any { (k, v) -> !last.written[k].equals(v, ignoreCase = true) && !waiting[k].equals(v, ignoreCase = true) }) return true
+        if (quiet) return false
+        if (target.any { (k, v) -> waiting[k]?.equals(v, ignoreCase = true) == false }) return true
+        return lastReadMs == null || nowMs < lastReadMs || nowMs - lastReadMs >= READ_EVERY_MS
+    }
+
     /**
      * The state after [d], with the writes of [failed] not done (failed, refused for now, or waiting for the watch):
      * they are not counted as set, so the next check tries them again and never takes them for a change by hand.

@@ -170,6 +170,8 @@ open class GShockApplication : Application() {
         // The H5600 battery kept by versions that read it one step too high, once, before anything shows or adds a reading.
         val batteryCorrected = io.github.excusemi.pulsesquared.battery.BatteryCorrection.runAtStart(
             io.github.excusemi.pulsesquared.watch.AppStores.LocalKeyValueStore(applicationContext))
+        // The alerts saved as Important or Urgent, before a routine runs or a page shows them.
+        val alertsRewritten = runCatching { io.github.excusemi.pulsesquared.notifications.SavedAlerts.run(applicationContext) }.getOrNull()
         // The built-in updater where the build has one: a check now and once a day (Settings > About).
         io.github.excusemi.pulsesquared.flavor.Flavor.updates.start(applicationContext)
         // The daily job of every build: the holidays and the JS plugins' channels.
@@ -178,6 +180,9 @@ open class GShockApplication : Application() {
         WatchDefinitions.start(applicationContext)
         // The link shape asked at each transfer end (Remote help can set it).
         io.github.excusemi.pulsesquared.session.LinkIdleSetting.install(applicationContext)
+        // The app comes to the front: its watches are looked at for workouts.
+        io.github.excusemi.pulsesquared.history.WorkoutLooks.wakeUp = { io.github.excusemi.pulsesquared.wakeup.WakeUpNear.why(this) }
+        io.github.excusemi.pulsesquared.history.WorkoutLooks.install()
         // How a transfer ends: the build's way, or the one Remote help set.
         io.github.excusemi.pulsesquared.session.TransferEnding.install(applicationContext)
         // Every line goes through Timber to logcat; the App log screen reads the app's own logcat.
@@ -196,21 +201,26 @@ open class GShockApplication : Application() {
         io.github.excusemi.pulsesquared.data.repository.Watches.eachWatch { watch ->
             // Workouts: a workout is marked fetched on the watch only after it is stored, under the watch it is from.
             watch.keepWorkouts { from, session -> WorkoutStore.save(applicationContext, session, io.github.excusemi.pulsesquared.watch.WatchIds.of(from)) }
-            // The quiet night: no hourly workout look until the night is read; workouts the watch flags are read anyway.
+            // Workouts the watch does not flag are looked for three times a day, and once an hour while the app is open.
+            watch.workoutLookWhileOpen { io.github.excusemi.pulsesquared.utils.AppForeground.inFront.value }
+            // A page a person opened reads at the short interval from its second read; work that names its watch is the app's own, in the back.
+            watch.pageReads { io.github.excusemi.pulsesquared.utils.PageReads.looks() }
+            // The quiet night: no workout look without the watch's flag until the night is read; workouts the watch flags are read anyway.
             watch.holdHourlyWorkoutCheck { from ->
                 if (io.github.excusemi.pulsesquared.utils.QuietNight.routinesPaused(io.github.excusemi.pulsesquared.watch.WatchIds.of(from))) "quiet night, the night is not read yet" else null
             }
             // Its phone notifications: its list (several watches its own), sent again after its own new link.
             watch.onWatchNotificationSignals(
-                { from -> io.github.excusemi.pulsesquared.notifications.WatchNotifications.signalStart(from) },
-                { from -> io.github.excusemi.pulsesquared.notifications.WatchNotifications.signalLinkEnded(from) },
-                { from -> io.github.excusemi.pulsesquared.notifications.WatchNotifications.signalSetupOver(from) },
+                { from -> io.github.excusemi.pulsesquared.notifications.WatchNotifications.signalStart(from); io.github.excusemi.pulsesquared.wakeup.WakeUpLinks.started(from) },
+                { from -> io.github.excusemi.pulsesquared.notifications.WatchNotifications.signalLinkEnded(from); io.github.excusemi.pulsesquared.wakeup.WakeUpLinks.ended(from) },
+                { from -> io.github.excusemi.pulsesquared.notifications.WatchNotifications.signalSetupOver(from); io.github.excusemi.pulsesquared.wakeup.WakeUpLinks.started(from) },
             )
         }
         // The App log: the app's lines and the library's (its log hook) in one rolling file.
         io.github.excusemi.pulsesquared.log.AppLog.install()
         restored?.let { io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.App, it) }
         batteryCorrected?.let { io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.App, it) }
+        alertsRewritten?.let { io.github.excusemi.pulsesquared.log.AppLog.log(LogSource.App, it) }
         // The event history (Recent, the App log's event lines) survives a restart, bounded to a week.
         Events.install(File(filesDir, "events/events.jsonl"))
         // The night guard over every watch setting, and asleep kept across a restart.

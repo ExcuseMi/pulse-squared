@@ -58,7 +58,7 @@ object RemoteSetup {
     private fun name(c: SetupChange): String = when (c) {
         is SetupChange.PlaceChange -> "place ${c.place.name}"
         is SetupChange.WatchSettings -> "watch settings ${c.routine.name}"
-        is SetupChange.AlertPatterns -> "the alert patterns"
+        is SetupChange.AlertPatterns -> "the alerts"
         is SetupChange.RoutineChange -> "routine ${c.routine.name ?: c.routine.id}"
     }
 
@@ -66,7 +66,7 @@ object RemoteSetup {
         PartKind.FILE -> "file"
         PartKind.PLACE -> "place"
         PartKind.WATCH_SETTINGS -> "watch settings"
-        PartKind.ALERT_PATTERNS -> "alert patterns"
+        PartKind.ALERT_PATTERNS -> "alerts"
         PartKind.ROUTINE -> "routine"
     }
 

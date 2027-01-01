@@ -43,7 +43,7 @@ object RoutineData {
         val res = io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(c)
         val refs = AppRefs(c)
         val patterns = runCatching {
-            io.github.excusemi.pulsesquared.ui.patterns.PatternText.choices(res, io.github.excusemi.pulsesquared.watch.AppStores.buzzPatterns(c).all()).map { Option(it.first, it.second) }
+            io.github.excusemi.pulsesquared.ui.patterns.PatternText.options(res, io.github.excusemi.pulsesquared.watch.AppStores.buzzPatterns(c).all(), io.github.excusemi.pulsesquared.ui.patterns.RingNote.now(c))
         }.getOrDefault(emptyList())
         val watches = runCatching {
             io.github.excusemi.pulsesquared.utils.LocalDataStorage.getDeviceAddresses(c).distinctBy { it.uppercase() }

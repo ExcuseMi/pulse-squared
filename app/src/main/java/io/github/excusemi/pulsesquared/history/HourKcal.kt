@@ -56,6 +56,6 @@ object HourKcal {
                 kcal = h.kcal?.let { (old?.kcal ?: 0) + (kcal[h.date to h.hour] ?: 0) },
             )
         }
-        return HistoryBatch(batch.days, hours, batch.nights, batch.hrSlots, batch.spo2)
+        return HistoryBatch(batch.days, hours, batch.nights, batch.hrSlots, batch.spo2, batch.minutes)
     }
 }

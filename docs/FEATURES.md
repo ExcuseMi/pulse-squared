@@ -2,7 +2,7 @@
 
 An Android app that reads health data from your watch, sets it up, and changes its settings by itself as your day goes.
 
-**Watches:** for G-Shock H5600 watches: DW-H5600, GBX-H5600, GM-H5600. Other models are not paired.
+**Watches:** for G-Shock H5600 watches: DW-H5600, GBX-H5600, GM-H5600. Other models are not paired. The GM-H5600 has its own colour versions (silver, gold), pairing steps and manual (module 3577), as the GBX-H5600 has.
 Not affiliated with Casio.
 
 Tabs: Today, Workouts, Sleep, Routines, Watch. Search in the top bar of every tab; several watches at once, each with
@@ -32,7 +32,7 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md); the pictu
   is left out where the stored steps per hour do not show it.
 - Chips on the timeline page choose what it shows, there and on Today's card, and stay as you set them. Places are off
   until you switch them on.
-- Steps per hour against your usual day.
+- Steps per hour against your usual day, with the step reminders the watch gave: how many, and when on a tap on the hour.
 - Trends per week, month, 3 months and year, with a page per measure (steps per hour and day, floors, heart rate range and resting).
 - Cardio load, recent against usual.
 - Morning readiness and weekly insights (on the region's first day of the week), sent to the watch if you turn them on.
@@ -62,7 +62,8 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md); the pictu
 
 ## Workouts
 <img src="gallery/main_workout.png" alt="A workout" width="260">
-- Workouts read from the watch at every sync, with summary, laps and charts (pauses shown as bands).
+- Workouts read from the watch when it says it has new ones (at every connection and every health read) and when
+  you open the app or the Workouts tab, with summary, laps and charts (pauses shown as bands).
 - Records and totals per sport, time per heart rate zone, stride trend.
 - Phone GPS during a workout: distance to the watch, live card with map, pace and time.
 - Route map of a workout (OpenStreetMap), full screen, tap for the time at a point.
@@ -72,11 +73,18 @@ its own data and settings. Screens: [docs/gallery](gallery/README.md); the pictu
 - Heart rate zones from your highest heart rate or heart rate reserve.
 
 ## Sleep
+How the watch records a night and why a value can be empty: [SLEEP.md](SLEEP.md).
+
 <img src="gallery/sleep_normal.png" alt="A night" width="260">
 - Nights from the watch: score, deep, light and REM stages, heart rate and heart rate variability per night.
 - Night recovery on the watch's ring, in 16 steps from very poor to very good, and advice for the day.
 - Sleep rhythm: usual bedtime and wake-up, how much they vary.
-- Sleep recording hours by hand or automatic (follows workdays, free days and alarms).
+- The nights card has two views: "How long" (a bar per night by its stages) and "When" (each night from falling asleep to
+  waking up by the clock, with your usual times as a thin line; an evening without a night stays empty).
+- Sleep recording hours by hand, or "Track my nights automatically": one steady block around your usual sleep that starts early, so an
+  early night is not missed (12 hours when that costs nothing, shorter with the heart rate sensor not always on or notifications quiet
+  at night); it moves only when your sleep times shift by more than an hour or a coming alarm falls after it. The usual bedtime and
+  wake-up on the watch get your own usual times. The app's own night (the quiet night, Night time) starts at your usual bedtime.
 - Quiet night: from the start of the night until the night is read, the light, hourly signal, sleep hours and heart
   rate measurement are not changed automatically (a routine's change waits until morning); the time is sent only when
   the watch asks or the time zone changes.
@@ -119,14 +127,15 @@ messages, new email, messages from a plugin; plugins can add their own.
 <img src="gallery/main_device.png" alt="Watch tab" width="260">
 - Light: auto light, light duration.
 - Profile and goals: height, weight, birth date, sex, energy unit.
-- Fitness (Profile and goals): highest and resting heart rate and VO2max (automatic or your own), training background.
+- Fitness (Profile and goals): highest heart rate (100 to 220), resting heart rate and VO2max (10 to 95), automatic or your own; training background. A higher value the watch already holds is shown as it is.
 - Heart rate (Watch settings): sensor Always on, Activity & night time (in activities and during the sleep recording hours; sleep after them is without heart rate), or Off; wear detection; the wrist you wear the watch on.
 - Step goal, step reminder, monthly running goal (distance and time), breathing exercise length (2 to 20 min).
 - Workout list on the watch: which sports, in which order.
 - Watch widgets (what the mode button steps through): drag to reorder, hide or show.
 - Watch face and the Custom face item; tide face on the GBX-H5600 only.
-- Sound and vibration per event, alert patterns, text direction, quiet notifications, button tone, button vibration, hourly signal; beep style (not on GBX-H5600).
-- Alarms: watch alarms, smart alarm (wakes you in light sleep), countdown timer.
+- Sound and vibration per event, alerts, text direction, quiet notifications, button tone, button vibration, hourly signal; beep style (not on GBX-H5600).
+- Pop-up size of a notification on the watch: Simple (a small box over the clock, two lines) or Full (the whole screen, four lines: app or sender, title and text). On Alerts beside Text direction, in routines and in search. Only on a watch that reports the setting; the app never changes it by itself.
+- Alarms: watch alarms, smart alarm (wakes you in light sleep), countdown timer (1 second to a full 60 minutes).
 - Wake-up alarms on the phone: watch buzzes first, then the phone; before the first appointment, days off, snooze, proof you are up (steps, watch presses, phone upright or a sum), a full screen alarm over the lock screen, awake check, log of mornings. Up already: the alarm stays on, before its time the phone only offers "I'm up, skip" (silent notification). At its time it stays quiet when a connected watch counted 60 or more steps in the last 20 min in two or more reads, the newest read is at most 5 min old and has 20 or more of them, and the phone does not say asleep; it asks "Are you awake?" on the watch and the phone when you only seem to be up (no answer in 2 min: it starts; without the exact alarm permission it rings at once); else it rings. "I'm up, skip" takes only the watch's smart alarm back and makes the alarm ask instead of ring (it rings when the phone says asleep); only steps after the tap count then. "Also when you're already up" always rings. After a restart the alarm also rings before the first unlock (sound and Stop); without the exact alarm permission it may come late and rings by a notification with the phone's alarm sound. An alarm that comes over 30 min late no longer rings; without that permission it still does up to 75 min late, unless you seem to be up.
 - Battery: level as the watch shows it (High, 4 to 1 bars, Low), its trend in the colours of the battery icon down to Low (where the watch disconnects from the phone, said under the graph), a notice at 1 bar (off by default); a watch that dropped off at 1 bar or lower says so on the Watch tab; kept at every read, also while the watch stays connected all day.
 - Battery use per day (watches that light can charge): tap or slide on the level graph for what a day used (the watch gives its level in steps of about 17%, so this is the average of the days that step took, with their dates) and over how many hours that was measured, heart rate sensor, workouts, buzzes, auto light and connected time; hearts mark days with the sensor Always on (days from before this was recorded are worked out from their heart rate readings, unclear ones have no mark), bolts mark days the level went up, and the picked day says from which level to which and between which two readings (the watch does not say what charged it; days from before 0.1.520 older than the kept 30 days have the mark only). Under it the averages of the last 7, 30, 90 or 365 days, also with and without Always on, and Share for the summary as a short text. The averages are rough: charging and the first step down after it (which may be part of a step) are not counted, only the full steps from there. After a charge the watch reports, or more than 14 hours without a reading, it starts over. With too few full steps (a watch topped up often, or a level that stays the same for long) there is no average. Counts only; what is not known is left out.
@@ -156,17 +165,22 @@ messages, new email, messages from a plugin; plugins can add their own.
   notifications still go through.
 
 ## Messages and notifications
-- Phone notifications per app, with filters: people, group chats, words, types, alert pattern.
+- Phone notifications per app, with filters: people, group chats, words, types, how the watch alerts.
+- Alerts, the same three choices for everything that goes to the watch: Only in the list, Buzz (one short buzz) and Ring
+  like a call (up to 20 seconds, shown as a call; the Light button stops it). Each is one line in the watch's list. More
+  rings from the same app or routine meanwhile are a buzz. One choice for Do Not Disturb: As always, Buzz at most or Only
+  in the list.
 - A notification an app posts again under the same id (its next reminder, a chat's next message) alerts again as a new one
-  when its text or its time is new, and replaces the old one on the watch. It stays silent when the app asks for one
+  when its text or its time is new, and the watch lists it next to the old one. It stays silent when the app asks for one
   alert only and it had one, when nothing changed (also after a restart of the phone), for progress bars, types without
   sound and vibration, your own reply in a chat, and when it comes too soon: within 8 seconds (only its time new: 30, for
   all of that app; only numbers changed: 90), or, outside chats, after 3 more alerts in 10 minutes. A new message that
   comes too soon still goes through the routine's Send a message and Home Assistant steps, at most 6 a minute.
 - Phone calls: a routine that starts on "Incoming call", from everyone or from chosen people (names, or words in the name
-  or number). A ringing call buzzes once and leaves the watch when it is answered, declined or over. With Android's
-  permission (asked on the routine's page) the app hears from the phone that it rings, and shows the contact's name, else
-  the number. Without it, or when the phone does not say so in time, the call comes from the phone app's notification.
+  or number). A ringing call alerts once, for up to 20 seconds; answered, declined or over ends it, and so does the Light
+  button. One line stays in the watch's list. With Android's permission (asked on the routine's page) the app hears from
+  the phone that it rings, and shows the contact's name, else the number. Without it, or when the phone does not say so in
+  time, the call comes from the phone app's notification.
   Calls of chat apps are notifications of their app. An idea for it is in Ideas, off as every idea.
 - The Watch tab has App notifications and Phone calls as fixed rows: what of them reaches the watch now, and their routines.
 - "Show the app name" (off by default, an option of the routine's step "Show the notification on the watch"): a chat's or email's first line on the watch starts with its app,

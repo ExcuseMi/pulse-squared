@@ -4,14 +4,14 @@ import io.github.excusemi.pulsesquared.catalog.WriteOutcome
 import io.github.excusemi.pulsesquared.history.NightRow
 import io.github.excusemi.pulsesquared.nightwindow.AutoNightWindow.Night
 import io.github.excusemi.pulsesquared.nightwindow.AutoNightWindow.Source
-import io.github.excusemi.pulsesquared.nightwindow.AutoNightWindow.Kind
-import io.github.excusemi.pulsesquared.nightwindow.AutoNightWindow.Why
+import io.github.excusemi.pulsesquared.nightwindow.AutoNightWindow.Moved
 import io.github.excusemi.pulsesquared.notifications.Holiday
 import io.github.excusemi.pulsesquared.smartalarm.FreeDays
 import io.github.excusemi.pulsesquared.utils.HhMm
 import io.github.excusemi.pulsesquared.wakeup.OneOff
 import io.github.excusemi.pulsesquared.wakeup.WakeAlarm
 import io.github.excusemi.pulsesquared.wakeup.WakeUpRuntime
+import io.github.excusemi.pulsesquared.ui.sleep.AutoWindowUi
 import io.github.excusemi.pulsesquared.watch.KeyValueStore
 import io.github.excusemi.pulsesquared.watch.WatchStore
 import java.time.LocalDate
@@ -26,52 +26,139 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The automatic night window: tonight's kind, the plan from the nights of that kind, and when and what it writes. */
+/** The automatic sleep hours: where the steady block goes, when it moves, the app's own night inside it, and when and what is written. */
 class AutoNightWindowTest {
     private fun night(day: Int, ah: Int, am: Int, uh: Int, um: Int): Night {
         val a = if (ah >= 12) LocalDateTime.of(2026, 12, day - 1, ah, am) else LocalDateTime.of(2026, 12, day, ah, am)
         return Night(a, LocalDateTime.of(2026, 12, day, uh, um))
     }
 
-    @Test fun mediansRoundedAndPaddedAcrossMidnight() {
-        val nights = listOf(night(2, 23, 10, 7, 5), night(3, 23, 40, 6, 50), night(4, 0, 20, 7, 20), night(5, 22, 55, 7, 0), night(6, 23, 20, 7, 40))
-        val p = AutoNightWindow.plan(nights, Source.WATCH)!!
-        // Medians 23:20 and 07:05, rounded to 23:15 and 07:00; sways 23 and 14 min, so the least margin, 1 h: 22:15 to 08:00.
-        assertEquals("23:15 07:00 22:15 08:00", listOf(p.asleep, p.up, p.start, p.end).joinToString(" ") { io.github.excusemi.pulsesquared.utils.HhMm.of(it) })
+    private fun AutoNightWindow.Plan.text() = listOf(start, end, own, bed, wake).joinToString(" ") { HhMm.of(it) }
+    private val five = listOf(night(2, 23, 10, 7, 5), night(3, 23, 40, 6, 50), night(4, 0, 20, 7, 20), night(5, 22, 55, 7, 0), night(6, 23, 20, 7, 40))
+
+    @Test fun twelveHoursBackFromTheEndWhenThatCostsNothing() {
+        // Medians 23:20 and 07:05: the end 08:00 (07:00 plus the least margin), the start 12 h before it; the app's own
+        // night from 22:15 (23:15 minus 1 h); the usual bedtime and wake-up are the medians to 5 min, not the block.
+        val p = AutoNightWindow.plan(five, Source.WATCH, full = true)!!
+        assertEquals("20:00 08:00 22:15 23:20 07:05", p.text())
+        assertEquals(mapOf("night_start" to "20:00", "night_end" to "08:00", "bedtime" to "23:20", "wake_time" to "07:05"), p.values)
+        assertTrue(p.early)
         assertEquals(5, p.nights)
-        assertEquals(mapOf("night_start" to "22:15", "night_end" to "08:00", "bedtime" to "22:15", "wake_time" to "08:00"), p.values)
-        assertEquals(60, p.before)
-        assertEquals(60, p.after)
+        assertTrue(p.explain(), p.explain().contains("hours 20:00 to 08:00 (12 h, the full 12 h back from the end"))
+        assertTrue(p.explain(), p.explain().contains("start set 3 h 15 min before the usual bedtime to cover early nights, the app's own night starts at 22:15"))
     }
 
-    @Test fun theMarginIsTwiceTheSwayWhenThatIsMoreThanAnHour() {
-        // The owner's nights: usual bedtime 00:40 swaying 18 min, wake-up 07:59 swaying 36 min.
-        val nights = listOf(night(2, 0, 40, 7, 59), night(3, 0, 13, 7, 5), night(4, 1, 7, 8, 53))
-        val p = AutoNightWindow.plan(nights, Source.WATCH)!!
-        // Margins 60 (2 x 18 is less) and 75 (2 x 36 = 72, up to the next 15); medians rounded to 00:45 and 08:00.
-        assertEquals(60, p.before)
-        assertEquals(75, p.after)
-        assertEquals("00:45 08:00 23:45 09:15", listOf(p.asleep, p.up, p.start, p.end).joinToString(" ") { HhMm.of(it) })
-        assertTrue(p.explain().endsWith("window 23:45 to 09:15, start 1 h before the usual bedtime, end 1 h 15 min after the usual wake-up"))
+    @Test fun shorterWhenTwelveHoursWouldCostBatteryOrMuteTheEvening() {
+        val today = LocalDate.of(2026, 12, 16)
+        val week = (10..16).map { night(it, 23, 0, 7, 0) }
+        // Nothing earlier in the four weeks: the usual bedtime minus its hour, as the rule of before; the own night is the block.
+        val plain = AutoNightWindow.plan(week, Source.WATCH, today)!!
+        assertEquals("22:00 08:00 22:00 23:00 07:00", plain.text())
+        assertFalse(plain.early)
+        // One night three weeks ago began at 21:40: the block starts an hour before it, the own night stays at 22:00.
+        val early = AutoNightWindow.plan(week + night(3, 21, 40, 6, 0), Source.WATCH, today)!!
+        assertEquals("20:30 08:00 22:00 23:00 07:00", early.text())
+        assertEquals(7, early.nights)
+        // Older than 28 days: not counted.
+        assertEquals("22:00", HhMm.of(AutoNightWindow.plan(week + Night(LocalDateTime.of(2026, 11, 10, 20, 0), LocalDateTime.of(2026, 11, 11, 6, 0)), Source.WATCH, today)!!.start))
+        // An earliest night that would make more than 12 h: 12 h back from the end, the end kept.
+        assertEquals("20:00 08:00", AutoNightWindow.plan(week + night(3, 18, 30, 6, 0), Source.WATCH, today)!!.let { HhMm.of(it.start) + " " + HhMm.of(it.end) })
+    }
+
+    @Test fun whatDecidesTheFullLength() {
+        fun full(hr: String?, quiet: String?) = AutoNightWindow.full(mapOf("hr_measurement" to hr, "notification_off_at_night" to quiet))
+        assertEquals(true, full("always", "always"))
+        assertEquals(true, full("always", "except_training"))
+        assertEquals("no notifications at all: none to mute", true, full("always", "off"))
+        assertEquals("measuring through the block costs battery", false, full("activities", "always"))
+        assertEquals("the evening's notifications would be muted", false, full("always", "except_night"))
+        assertEquals(false, full("always", "except_training_or_night"))
+        // One of the two not read: not known, whatever the other says.
+        assertNull(full(null, null))
+        assertNull(full("always", null))
+        assertNull(full(null, "except_night"))
+    }
+
+    /** Someone who gets up late: an alarm at noon or later is the morning's too, up to 4 h after the usual wake-up. */
+    @Test fun anAlarmAtNoonOrLaterKeepsTheEndAfterIt() {
+        val late = (2..6).map { night(it, 3, 0, 11, 0) }
+        // No alarm: the end an hour after the usual 11:00.
+        assertEquals("00:00 12:00", AutoNightWindow.plan(late, Source.WATCH, full = true)!!.text().take(11))
+        for ((alarm, hours) in listOf(12 * 60 to "01:00 13:00", 12 * 60 + 30 to "01:30 13:30")) {
+            val p = AutoNightWindow.plan(late, Source.WATCH, alarm = alarm, full = true)!!
+            assertEquals("$alarm", hours, p.text().take(11))
+            assertEquals(alarm, p.alarm)
+        }
+        // Not the morning's: more than 4 h after the usual wake-up, or in the evening before bed.
+        for (alarm in listOf(15 * 60 + 15, 18 * 60, 23 * 60)) assertNull("$alarm", AutoNightWindow.plan(late, Source.WATCH, alarm = alarm, full = true)!!.alarm)
+        // The block that ends at noon sees it as outside, and moves.
+        val now = AutoNightWindow.plan(late, Source.WATCH, alarm = 11 * 60, full = true)!!
+        assertEquals("00:00 12:00", now.text().take(11))
+        assertFalse(AutoNightWindow.alarmOutside(now, 11 * 60))
+        assertFalse("at the end is inside", AutoNightWindow.alarmOutside(now, 12 * 60))
+        assertTrue(AutoNightWindow.alarmOutside(now, 12 * 60 + 30))
+        assertEquals(Moved.ALARM, AutoNightWindow.move(now, now, 12 * 60 + 30))
+        assertFalse(AutoNightWindow.alarmOutside(now, 18 * 60))
+        assertFalse(AutoNightWindow.alarmOutside(now, 1 * 60))
+        // An early riser's block (to 08:00) is not moved by a lunch alarm.
+        assertFalse(AutoNightWindow.alarmOutside(AutoNightWindow.plan(five, Source.WATCH, full = true)!!, 12 * 60 + 30))
     }
 
     @Test fun keptToTheWatchsSixToTwelveHours() {
-        // The end is kept (waking outside the window loses the night), the start moves.
         val short = AutoNightWindow.plan(List(3) { night(it + 1, 2, 0, 5, 0) }, Source.WATCH)!!
-        assertEquals(0, short.start)
-        assertEquals(6 * 60, short.end)
-        assertEquals(AutoNightWindow.Limit.SHORT, short.limit)
-        val long = AutoNightWindow.plan(List(3) { night(it + 2, 20, 0, 11, 0) }, Source.WATCH)!!
-        assertEquals(0, long.start)
-        assertEquals(12 * 60, long.end)
-        assertEquals(AutoNightWindow.Limit.LONG, long.limit)
+        assertEquals("00:00 06:00 01:00", listOf(short.start, short.end, short.own).joinToString(" ") { HhMm.of(it) })
+        val long = AutoNightWindow.plan(List(3) { night(it + 2, 21, 0, 11, 0) }, Source.WATCH)!!
+        assertEquals("00:00 12:00 00:00", listOf(long.start, long.end, long.own).joinToString(" ") { HhMm.of(it) })
     }
 
-    @Test fun onlyTheNewestSevenAndAtLeastThree() {
+    @Test fun atLeastThreeRealNights() {
         assertNull(AutoNightWindow.plan(List(2) { night(it + 2, 23, 0, 7, 0) }, Source.WATCH))
+        // A record of 20 minutes or of 15 hours is no night: left out, also as the earliest one.
+        val bad = listOf(Night(LocalDateTime.of(2026, 12, 8, 15, 0), LocalDateTime.of(2026, 12, 8, 15, 20)), Night(LocalDateTime.of(2026, 12, 8, 17, 0), LocalDateTime.of(2026, 12, 9, 8, 0)))
+        assertNull(AutoNightWindow.plan(List(2) { night(it + 2, 23, 0, 7, 0) } + bad, Source.WATCH))
+        assertEquals("22:00", HhMm.of(AutoNightWindow.plan(List(3) { night(it + 2, 23, 0, 7, 0) } + bad, Source.WATCH)!!.start))
+        // The medians are of the newest seven.
         val old = List(5) { night(it + 2, 21, 0, 5, 0) }
         val new = List(7) { night(it + 10, 23, 0, 7, 0) }
-        assertEquals(22 * 60, AutoNightWindow.plan(old + new, Source.WATCH)!!.start)
+        assertEquals("23:00", HhMm.of(AutoNightWindow.plan(old + new, Source.WATCH)!!.bed))
+    }
+
+    @Test fun anAlarmLaterThanTheUsualWakeMovesTheEnd() {
+        val nights = List(3) { night(it + 2, 23, 0, 7, 0) }
+        val late = AutoNightWindow.plan(nights, Source.WATCH, alarm = 8 * 60 + 30, full = true)!!
+        assertEquals("21:30 09:30", HhMm.of(late.start) + " " + HhMm.of(late.end))
+        assertEquals(8 * 60 + 30, late.alarm)
+        val early = AutoNightWindow.plan(nights, Source.WATCH, alarm = 6 * 60)!!
+        assertEquals("08:00", HhMm.of(early.end))
+        assertNull(early.alarm)
+    }
+
+    @Test fun theBlockMovesOnlyWhenItMust() {
+        val now = AutoNightWindow.plan(five, Source.WATCH, full = true)!!
+        assertEquals(Moved.FIRST, AutoNightWindow.move(null, now, null))
+        // An hour or less elsewhere: it stays; more: the rhythm shifted.
+        assertNull(AutoNightWindow.move(now, now.copy(start = now.start + 60, end = now.end + 60), null))
+        assertNull(AutoNightWindow.move(now, now.copy(start = now.start - 45, end = now.end - 45), null))
+        assertEquals(Moved.RHYTHM, AutoNightWindow.move(now, now.copy(start = now.start + 75, end = now.end + 75), null))
+        // An alarm after the end (08:00); one before it is inside.
+        assertEquals(Moved.ALARM, AutoNightWindow.move(now, now, 8 * 60 + 15))
+        assertNull(AutoNightWindow.move(now, now, 7 * 60 + 45))
+        assertFalse("an evening alarm is not the morning's", AutoNightWindow.alarmOutside(now, 19 * 60))
+        // Moved for an alarm, the alarm gone: back.
+        val forAlarm = now.copy(start = 21 * 60 + 30, end = 9 * 60 + 30, alarm = 8 * 60 + 30, moved = Moved.ALARM)
+        assertEquals(Moved.ALARM_OVER, AutoNightWindow.move(forAlarm, now, null))
+        assertEquals(Moved.LENGTH, AutoNightWindow.move(now, now.copy(full = false), null))
+    }
+
+    @Test fun aBlockThatStaysTakesTodaysUsualTimesAndOwnNight() {
+        val now = AutoNightWindow.plan(five, Source.WATCH, full = true)!!.copy(moved = Moved.RHYTHM, day = LocalDate.of(2026, 12, 6))
+        val next = now.copy(start = now.start + 30, end = now.end + 30, own = 22 * 60 + 45, bed = 23 * 60 + 50, wake = 7 * 60 + 35, nights = 7, day = LocalDate.of(2026, 12, 9), moved = Moved.FIRST)
+        val kept = AutoNightWindow.kept(now, next)
+        assertEquals("20:00 08:00 22:45 23:50 07:35", kept.text())
+        assertEquals(Moved.RHYTHM to LocalDate.of(2026, 12, 6), kept.moved to kept.day)
+        // An own night outside the block that is on the watch: the block's start.
+        assertEquals(now.start, AutoNightWindow.kept(now, next.copy(own = 19 * 60)).own)
+        assertEquals(now.start, AutoNightWindow.kept(now, next.copy(own = 20 * 60 + 10)).own)
     }
 
     @Test fun thePhonesNightsAreAsleepToTheAwakeAfterIt() {
@@ -87,9 +174,9 @@ class AutoNightWindowTest {
     }
 
     @Test fun onlyWhatMovedFifteenMinutesOrMore() {
-        val p = AutoNightWindow.Plan(23 * 60, 7 * 60, 22 * 60 + 30, 7 * 60 + 30, 7, Source.WATCH)
-        val c = AutoNightWindow.changes(mapOf("night_start" to "22:20", "night_end" to "07:00", "bedtime" to "22:30", "wake_time" to null), p)
-        assertEquals(mapOf("night_end" to "07:30", "wake_time" to "07:30"), c)
+        val p = AutoNightWindow.Plan(23 * 60, 7 * 60, 22 * 60 + 30, 7 * 60 + 30, 22 * 60 + 30, 7, Source.WATCH)
+        val c = AutoNightWindow.changes(mapOf("night_start" to "22:20", "night_end" to "07:00", "bedtime" to "22:50", "wake_time" to null), p)
+        assertEquals(mapOf("night_end" to "07:30", "wake_time" to "07:00"), c)
         // Across midnight: 23:50 to 00:05 is 15 minutes.
         assertTrue(AutoNightWindow.changes(mapOf("night_start" to "23:50"), p.copy(start = 5)).containsKey("night_start"))
     }
@@ -100,109 +187,12 @@ class AutoNightWindowTest {
         assertFalse(AutoNightWindow.due(LocalDateTime.of(2026, 12, 4, 18, 0), "2026-12-04"))
     }
 
-    // ---- Workdays and free days: four realistic weeks ----
-
-    /** Mornings Nov 17 to Dec 14: workdays asleep about 23:15, up about 07:00 (alarm 06:45); weekends asleep about 01:30, up about 10:30. */
-    private val weeks: List<Night> = (0L until 28L).map { b ->
-        val day = LocalDate.of(2026, 12, 14).minusDays(b)
-        val jitter = listOf(-10, 0, 10, 5, -5)[(b % 5).toInt()].toLong()
-        if (day.dayOfWeek.value >= 6) Night(day.atTime(1, 30).plusMinutes(jitter), day.atTime(10, 30).plusMinutes(jitter))
-        else Night(day.minusDays(1).atTime(23, 15).plusMinutes(jitter), day.atTime(7, 0).plusMinutes(jitter / 2))
-    }
-    private val alarm = WakeAlarm("work", time = LocalTime.of(6, 45), days = WakeAlarm.WORK_DAYS)
-
-    private fun days(today: LocalDate, alarms: List<WakeAlarm> = listOf(alarm), oneOffs: List<OneOff> = emptyList(), free: FreeDays = FreeDays()) =
-        AutoNightWindow.Days(free, alarms, oneOffs, emptyList(), today, ZoneId.of("Europe/Amsterdam"))
-
-    private fun planFor(today: LocalDate, d: AutoNightWindow.Days, nights: List<Night> = weeks) =
-        AutoNightWindow.plan(nights.filter { !it.up.toLocalDate().isAfter(today) }, Source.WATCH, today, d.tonight(), d::kindOf)!!
-
-    private fun AutoNightWindow.Plan.text() = listOf(asleep, up, start, end).joinToString(" ") { HhMm.of(it) }
-
-    @Test fun aWorkdayNightGoesByTheLastFourWorkdayNights() {
-        val today = LocalDate.of(2026, 12, 14) // Monday afternoon: Tuesday's alarm 06:45
-        val d = days(today)
-        assertEquals(AutoNightWindow.Tonight(Kind.WORK, Why.ALARM, 6 * 60 + 45), d.tonight())
-        val p = planFor(today, d)
-        assertEquals("23:15 07:00 22:15 08:00", p.text())
-        assertEquals(4, p.nights)
-        assertTrue(p.byKind)
-        assertFalse(p.alarmEnd)
-        assertEquals(AutoNightWindow.Limit.NONE, p.limit)
-    }
-
-    @Test fun aWeekendNightGoesByTheLastFourWeekendNights() {
-        val today = LocalDate.of(2026, 12, 11) // Friday afternoon: Saturday is free, no alarm
-        val d = days(today)
-        assertEquals(AutoNightWindow.Tonight(Kind.FREE, Why.WEEKEND, null), d.tonight())
-        val p = planFor(today, d)
-        assertEquals("01:30 10:30 00:30 11:30", p.text())
-        assertEquals(4, p.nights)
-        assertTrue(p.byKind)
-        // Sunday night is a workday night: Monday is not wholly in the weekend.
-        assertEquals(Kind.WORK, d.kindOf(LocalDate.of(2026, 12, 7)))
-        assertEquals(Kind.FREE, d.kindOf(LocalDate.of(2026, 12, 6)))
-    }
-
-    @Test fun aFreeWednesdayByAOneOffDayWithoutAlarmOrByTheHoliday() {
-        val today = LocalDate.of(2026, 12, 8) // Tuesday afternoon
-        val wed = LocalDate.of(2026, 12, 9)
-        val noAlarm = days(today, oneOffs = listOf(OneOff(wed, null, null)))
-        assertEquals(AutoNightWindow.Tonight(Kind.FREE, Why.NO_ALARM, null), noAlarm.tonight())
-        assertEquals("01:30 10:30 00:30 11:30", planFor(today, noAlarm).text())
-        val holiday = days(today, free = FreeDays(holiday = Holiday(wed, wed)))
-        assertEquals(Kind.FREE, holiday.tonight().kind)
-        assertEquals(Why.HOLIDAY, holiday.tonight().why)
-        // Without wake-up alarms at all, a workday without one is still a workday.
-        assertEquals(AutoNightWindow.Tonight(Kind.WORK, Why.WORKDAY, null), days(today, alarms = emptyList()).tonight())
-    }
-
-    @Test fun alarmsOnFourDaysMakeFridayFree() {
-        val today = LocalDate.of(2026, 12, 10) // Thursday afternoon
-        val d = days(today, alarms = listOf(alarm.copy(days = WakeAlarm.WORK_DAYS - java.time.DayOfWeek.FRIDAY)))
-        assertEquals(AutoNightWindow.Tonight(Kind.FREE, Why.NO_ALARM, null), d.tonight())
-        assertEquals(Kind.FREE, d.kindOf(LocalDate.of(2026, 12, 4)))
-        assertEquals(Kind.WORK, d.kindOf(LocalDate.of(2026, 12, 3)))
-    }
-
-    @Test fun tooFewNightsOfTheKindGoesByAllTheLastSeven() {
-        val today = LocalDate.of(2026, 12, 11) // Friday: tonight free, only Dec 5 and 6 of that kind known
-        val d = days(today)
-        val p = planFor(today, d, weeks.filter { it.up.toLocalDate() >= LocalDate.of(2026, 12, 5) })
-        assertFalse(p.byKind)
-        assertEquals(7, p.nights)
-        // Two weekend nights among five workday nights: sways 42 and 62 min, margins 1 h 30 min and 2 h 15 min.
-        assertEquals("23:15 07:00 21:45 09:15", p.text())
-        assertEquals(90, p.before)
-        assertEquals(135, p.after)
-        assertTrue(p.explain().startsWith("tonight is before a free day (the weekend); too few free-day nights, from all the last 7 nights"))
-    }
-
-    @Test fun anAlarmLaterThanTheUsualWakeMovesTheEnd() {
-        val today = LocalDate.of(2026, 12, 14)
-        val d = days(today, oneOffs = listOf(OneOff(LocalDate.of(2026, 12, 15), null, LocalTime.of(8, 40))))
-        assertEquals(8 * 60 + 40, d.tonight().alarm)
-        val p = planFor(today, d)
-        // 08:40 plus the end's margin (1 h), up to the next 15 min: 09:45.
-        assertEquals("23:15 07:00 22:15 09:45", p.text())
-        assertTrue(p.alarmEnd)
-        assertTrue(p.explain().contains("alarm 08:40; window 22:15 to 09:45, start 1 h before the usual bedtime, end 1 h after the usual wake-up, the end moved to the alarm plus 1 h"))
-    }
-
-    @Test fun whenTheAlarmMakesItTooLongTheEndIsKept() {
-        val nights = List(4) { night(it + 2, 20, 0, 7, 0) }
-        val p = AutoNightWindow.plan(nights, Source.WATCH, LocalDate.of(2026, 12, 5),
-            AutoNightWindow.Tonight(Kind.WORK, Why.ALARM, 8 * 60), { Kind.WORK })!!
-        assertEquals("20:00 07:00 21:00 09:00", p.text())
-        assertEquals(AutoNightWindow.Limit.LONG, p.limit)
-        assertTrue(p.explain().endsWith("the end kept and the start moved later to stay within 12 h"))
-    }
-
-    @Test fun thePlanIsKeptAndAnOlderPlanStillReads() {
-        val p = AutoNightWindow.Plan(60, 630, 30, 660, 4, Source.PHONE, Kind.FREE, Why.NO_ALARM, true, 405, true, AutoNightWindow.Limit.SHORT, 90, 75)
+    @Test fun theBlockIsKeptWithItsDayAndAPlanOfBeforeCountsAsNone() {
+        val p = AutoNightWindow.Plan(60, 630, 1380, 690, 0, 4, Source.PHONE, 405, true, Moved.ALARM, LocalDate.of(2026, 12, 31), 65, 625)
         assertEquals(p, AutoNightWindow.Plan.decode(p.encode()))
-        assertEquals(p.copy(before = 60, after = 60), AutoNightWindow.Plan.decode(p.encode().substringBeforeLast('|').substringBeforeLast('|')))
-        assertEquals(AutoNightWindow.Plan(1395, 420, 1365, 450, 7, Source.WATCH), AutoNightWindow.Plan.decode("1395|420|1365|450|7|WATCH"))
+        // The daily plan of the version before (15 parts) is not a block: the first run places one.
+        for (none in listOf(null, "", "60|630|30|660|4|PHONE|FREE|NO_ALARM|true|405|true|SHORT|90|75|2026-12-31", p.encode().substringBeforeLast('|'), p.copy(day = null).encode()))
+            assertEquals("$none", null, AutoNightWindow.Plan.decode(none))
     }
 
     // ---- The run ----
@@ -218,43 +208,229 @@ class AutoNightWindowTest {
     private val lines = ArrayList<String>()
     private val store = AutoNightWindow.Store(WatchStore(Mem()))
     private val written = ArrayList<Pair<String, String>>()
-    private var onWatch: Map<String, Any?> = mapOf("night_start" to "21:00", "night_end" to "09:30", "bedtime" to "23:00", "wake_time" to "07:00")
+    private var onWatch: Map<String, Any?> = mapOf("night_start" to "21:00", "night_end" to "09:30", "bedtime" to "23:00", "wake_time" to "07:00",
+        "hr_measurement" to "activities", "notification_off_at_night" to "always")
     private val rows = (1..7).map { d ->
         val day = LocalDate.of(2026, 12, d)
         NightRow(day.toString(), fellAsleep = "${day.minusDays(1)}T23:00:00", wokeUp = "${day}T07:00:00", totalMin = 470)
     }
+    private var alarms: List<WakeAlarm> = emptyList()
     private val fake = object : AutoNightWindowRunner.Io {
         override fun watchNights() = rows
         override fun phoneChanges() = emptyList<Pair<Long, Boolean>>()
-        override fun wake() = WakeUpRuntime.Inputs(emptyList(), emptyList(), FreeDays(), emptyList())
+        override fun wake() = WakeUpRuntime.Inputs(alarms, emptyList(), FreeDays(), emptyList())
         override suspend fun read() = onWatch
         override suspend fun write(values: Map<String, String>): Map<String, WriteOutcome> { written += values.toList(); return values.mapValues { WriteOutcome.Done } }
     }
 
     @After fun tearDown() { AutoNightWindowRunner.log = { io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, it) } }
 
+    private val afternoon = LocalDateTime.of(2026, 12, 7, 15, 0)
+
     @Test fun offByDefaultThenSetInTheAfternoonOnceNeverInTheQuietNight() = runBlocking {
+        AutoNightWindowRunner.resetForTest()
         AutoNightWindowRunner.log = { lines += it }
-        val afternoon = LocalDateTime.of(2026, 12, 7, 15, 0)
         assertFalse("off by default", AutoNightWindowRunner.run(store, "w", afternoon, fake, null))
         store.setOn("w", true)
         assertFalse("not in the morning", AutoNightWindowRunner.run(store, "w", afternoon.withHour(10), fake, null))
         assertFalse("never in the quiet night", AutoNightWindowRunner.run(store, "w", afternoon, fake, "the night window"))
         assertTrue(lines.single().startsWith("Automatic night window: not checked now, the quiet night holds"))
         assertTrue(AutoNightWindowRunner.run(store, "w", afternoon, fake, null))
-        // 22:00 to 08:00: the night window's both ends and the bedtime moved; the wake-up too.
-        assertEquals(listOf("night_start" to "22:00", "night_end" to "08:00", "bedtime" to "22:00", "wake_time" to "08:00"), written)
-        // Monday: tomorrow is a workday; no alarms, so only the weekend and the holiday make a free day.
-        assertEquals("Automatic night window: set night_start 22:00, night_end 08:00, bedtime 22:00, wake_time 08:00; tonight is before a workday " +
-            "(not in the weekend or the holiday); from the last 4 workday nights (the watch's recorded nights): asleep about 23:00, up about 07:00, " +
-            "alarm none; window 22:00 to 08:00, start 1 h before the usual bedtime, end 1 h after the usual wake-up [w]", lines.last())
-        assertEquals(22 * 60, store.plan("w")!!.start)
+        // The heart rate sensor is not always on: not the full 12 h. The usual bedtime and wake-up are on the watch already.
+        assertEquals(listOf("night_start" to "22:00", "night_end" to "08:00"), written)
+        assertEquals("Automatic night window: set night_start 22:00, night_end 08:00; from the last 7 nights (the watch's recorded nights): " +
+            "asleep about 23:00, up about 07:00; hours 22:00 to 08:00 (10 h, not the full 12 h: the heart rate sensor is not always on or notifications are quiet at night); " +
+            "placed for the first time on 2026-12-07 [w]", lines.last())
         assertFalse("once a day", AutoNightWindowRunner.run(store, "w", afternoon.withHour(18), fake, null))
         // The next day nothing moved: kept, said.
-        onWatch = mapOf("night_start" to "22:00", "night_end" to "08:00", "bedtime" to "22:00", "wake_time" to "08:00")
+        onWatch = mapOf("night_start" to "22:00", "night_end" to "08:00", "bedtime" to "23:00", "wake_time" to "07:00")
         assertTrue(AutoNightWindowRunner.run(store, "w", afternoon.plusDays(1), fake, null))
-        assertEquals(4, written.size)
-        assertTrue(lines.last().startsWith("Automatic night window: kept, the watch is within 15 min; tonight is before a workday"))
+        assertEquals(2, written.size)
+        assertTrue(lines.last(), lines.last().startsWith("Automatic night window: kept, nothing moved more than 60 min; from the last 7 nights"))
+        assertEquals("the day it was placed stays", LocalDate.of(2026, 12, 7), store.plan("w")!!.day)
+    }
+
+    /** A settings read without the heart rate or quiet notifications value says nothing about the length. */
+    @Test fun aReadWithoutAValueNeitherShortensTheBlockNorPlacesAShortOne() = runBlocking {
+        AutoNightWindowRunner.resetForTest()
+        AutoNightWindowRunner.log = { lines += it }
+        store.setOn("w", true)
+        val hours = mapOf<String, Any?>("night_start" to "21:00", "night_end" to "09:30", "bedtime" to "23:00", "wake_time" to "07:00")
+        val known = hours + mapOf("hr_measurement" to "always", "notification_off_at_night" to "always")
+        // No block yet: the day is not counted, nothing is written, the next check reads again.
+        onWatch = hours + ("hr_measurement" to "always")
+        assertFalse(AutoNightWindowRunner.run(store, "w", afternoon, fake, null))
+        assertTrue(written.toString(), written.isEmpty())
+        assertNull(store.plan("w"))
+        assertEquals("Automatic night window: not placed now, the heart rate or quiet notifications setting was not read; tried again at the next check [w]", lines.last())
+        onWatch = known
+        assertTrue(AutoNightWindowRunner.run(store, "w", afternoon.plusMinutes(2), fake, null))
+        assertEquals(listOf("night_start" to "20:00", "night_end" to "08:00"), written)
+        // The next day the read gives no value: the 12 h block stays, nothing is written.
+        onWatch = mapOf("night_start" to "20:00", "night_end" to "08:00", "bedtime" to "23:00", "wake_time" to "07:00")
+        assertTrue(AutoNightWindowRunner.run(store, "w", afternoon.plusDays(1), fake, null))
+        assertEquals(2, written.size)
+        assertTrue(store.plan("w")!!.full)
+        assertTrue(lines.last(), lines.last().startsWith("Automatic night window: kept, nothing moved"))
+        // A value that is read and says otherwise does move it.
+        onWatch = onWatch + mapOf("hr_measurement" to "activities", "notification_off_at_night" to "always")
+        assertTrue(AutoNightWindowRunner.run(store, "w", afternoon.plusDays(2), fake, null))
+        assertEquals(Moved.LENGTH, store.plan("w")!!.moved)
+    }
+
+    /** Never read on a day: after the day's tries the block is placed as not free, the shorter one. */
+    @Test fun aValueNeverReadTodayGivesTheShorterBlockAfterTheTries() = runBlocking {
+        AutoNightWindowRunner.resetForTest()
+        store.setOn("w", true)
+        onWatch = onWatch - "hr_measurement"
+        repeat(AutoNightWindowRunner.WRITE_TRIES - 1) { assertFalse(AutoNightWindowRunner.run(store, "w", afternoon.plusMinutes(2L * it), fake, null)) }
+        assertTrue(AutoNightWindowRunner.run(store, "w", afternoon.plusMinutes(10), fake, null))
+        assertEquals(listOf("night_start" to "22:00", "night_end" to "08:00"), written)
+    }
+
+    @Test fun alwaysMeasuringAndNeverQuietGetsTheFullTwelveHoursAndTheAppsNightStaysAtTheUsualBedtime() = runBlocking {
+        AutoNightWindowRunner.resetForTest()
+        store.setOn("w", true)
+        onWatch = onWatch + mapOf("hr_measurement" to "always", "notification_off_at_night" to "always")
+        assertTrue(AutoNightWindowRunner.run(store, "w", afternoon, fake, null))
+        assertEquals(listOf("night_start" to "20:00", "night_end" to "08:00"), written)
+        assertEquals(io.github.excusemi.pulsesquared.utils.NightGuard.Own(20 * 60, 8 * 60, 22 * 60, 15), store.own("w"))
+        // Off: the hours are the person's again, whatever the watch holds.
+        store.setOn("w", false)
+        assertNull(store.own("w"))
+    }
+
+    /**
+     * Turned off, then the hours set by hand to 22:00 to 10:00: what the automatic hours left in the usual bedtime and
+     * wake-up are the person's own usual times, inside those hours, so the night is 22:00 to 10:00. Before, they held
+     * the block's start and end and stretched the night (and the quiet night after it) to the block's end.
+     */
+    @Test fun turnedOffWhatItLeftOnTheWatchDoesNotStretchTheNight() = runBlocking {
+        AutoNightWindowRunner.resetForTest()
+        store.setOn("w", true)
+        onWatch = mapOf("night_start" to "03:00", "night_end" to "12:00", "bedtime" to "03:00", "wake_time" to "12:00", "hr_measurement" to "always", "notification_off_at_night" to "always")
+        assertTrue(AutoNightWindowRunner.run(store, "w", afternoon, fake, null))
+        val left = onWatch + written.toMap()
+        assertEquals(mapOf("night_start" to "20:00", "night_end" to "08:00", "bedtime" to "23:00", "wake_time" to "07:00"), left.filterKeys { it in AutoNightWindow.IDS })
+        store.setOn("w", false)
+        val byHand = left + mapOf("night_start" to "22:00", "night_end" to "10:00")
+        val night = io.github.excusemi.pulsesquared.utils.NightGuard.window(io.github.excusemi.pulsesquared.utils.NightGuard.owned(byHand, store.own("w")))
+        assertEquals("22:00 to 10:00", io.github.excusemi.pulsesquared.utils.NightGuard.text(night))
+        assertEquals("not changed during the night window 22:00 to 10:00, held until 12:00: it can cost the night's sleep record",
+            io.github.excusemi.pulsesquared.utils.NightGuard.reason(night, 12 * 60))
+    }
+
+    @Test fun aLaterAlarmOutsideTheBlockMovesItBeforeTheNightAtMostTwiceADay() = runBlocking {
+        AutoNightWindowRunner.resetForTest()
+        AutoNightWindowRunner.log = { lines += it }
+        store.setOn("w", true)
+        assertTrue(AutoNightWindowRunner.run(store, "w", afternoon, fake, null))
+        onWatch = onWatch + mapOf("night_start" to "22:00", "night_end" to "08:00")
+        written.clear()
+        // An alarm inside the block changes nothing.
+        alarms = listOf(WakeAlarm("a", time = LocalTime.of(7, 30), days = java.time.DayOfWeek.entries.toSet()))
+        assertFalse(AutoNightWindowRunner.run(store, "w", afternoon.withHour(19), fake, null))
+        // Set to 09:10 in the evening: outside. Not in the quiet night; else moved now, the end an hour after it.
+        alarms = listOf(WakeAlarm("a", time = LocalTime.of(9, 10), days = java.time.DayOfWeek.entries.toSet()))
+        assertFalse(AutoNightWindowRunner.run(store, "w", afternoon.withHour(19), fake, "the night window"))
+        assertEquals(emptyList<Pair<String, String>>(), written)
+        assertTrue(AutoNightWindowRunner.run(store, "w", afternoon.withHour(19), fake, null))
+        // More than 12 h with the start of before: the start gives way.
+        assertEquals(listOf("night_start" to "22:15", "night_end" to "10:15"), written)
+        assertEquals(Moved.ALARM, store.plan("w")!!.moved)
+        assertTrue(lines.last(), lines.last().contains("the end after the 09:10 alarm") && lines.last().contains("the coming alarm was after its end on 2026-12-07"))
+        // The night has begun (22:15): nothing more, whatever the alarm.
+        onWatch = onWatch + mapOf("night_start" to "22:15", "night_end" to "10:15")
+        alarms = listOf(WakeAlarm("a", time = LocalTime.of(11, 0), days = java.time.DayOfWeek.entries.toSet()))
+        assertFalse(AutoNightWindowRunner.run(store, "w", afternoon.withHour(22).withMinute(20), fake, null))
+        // Before it: a second move, then no third.
+        assertTrue(AutoNightWindowRunner.run(store, "w", afternoon.withHour(21), fake, null))
+        alarms = listOf(WakeAlarm("a", time = LocalTime.of(11, 45), days = java.time.DayOfWeek.entries.toSet()))
+        assertFalse(AutoNightWindowRunner.run(store, "w", afternoon.withHour(21).withMinute(30), fake, null))
+        assertEquals(listOf("night_end" to "10:15", "night_end" to "12:00"), written.filter { it.first == "night_end" })
+    }
+
+    private val evening = LocalDateTime.of(2026, 12, 7, 22, 43)
+    private val old = AutoNightWindow.Plan(75, 450, 15, 510, 15, 4, Source.WATCH, day = LocalDate.of(2026, 11, 12))
+    private fun page(now: LocalDateTime, quiet: Boolean = false, watch: String = "w") = AutoWindowUi.of(store, watch, now, quiet)
+
+    @Test fun turningItOnForgetsTheOldBlockAndPlacesOneAtOnce() = runBlocking {
+        AutoNightWindowRunner.resetForTest()
+        AutoNightWindowRunner.log = { lines += it }
+        store.setPlan("w", old)
+        store.setDay("w", "2026-12-07")
+        store.setPlan("other", old)
+        val before = AutoNightWindowRunner.changed.value
+        AutoNightWindowRunner.turn(store, "w", true) {
+            assertEquals("the page before the block is there", AutoWindowUi(true, null, AutoNightWindow.Wait.WATCH), page(evening))
+            assertEquals("Automatic night window: turned on by hand [w]", lines.last())
+            assertTrue("the page reads again", AutoNightWindowRunner.changed.value > before)
+            assertTrue("also with a run of today before it", AutoNightWindowRunner.run(store, "w", evening, fake, null))
+        }
+        val shown = page(evening)
+        assertEquals(evening.toLocalDate(), shown.plan!!.day)
+        assertEquals(22 * 60, shown.plan!!.start)
+        assertEquals("the other watch keeps its own", old, page(evening, watch = "other").plan)
+        // Off: forgotten too, and nothing runs.
+        AutoNightWindowRunner.turn(store, "w", false) { throw AssertionError("nothing to check") }
+        assertEquals(null, store.plan("w"))
+    }
+
+    /**
+     * A plan of an older version does not read (0.1.513: 12 fields, 0.1.524: 14, 0.1.525: 15): it is never shown, the
+     * run of that day counts for nothing, so the block is placed at the next check, once; until then nothing is
+     * written, the watch keeps its hours.
+     */
+    @Test fun afterAnUpdateAnOlderPlanIsNotShownAndTheBlockIsPlacedOnce() = runBlocking {
+        for (fields in listOf(12, 14, 15)) {
+            AutoNightWindowRunner.resetForTest()
+            AutoNightWindowRunner.log = { lines += it }
+            written.clear()
+            val ws = WatchStore(Mem())
+            val s = AutoNightWindow.Store(ws)
+            s.setOn("w", true)
+            val text = (listOf(75, 450, 1365, 450, 4, "WATCH") + List(fields - 6) { "-" }).joinToString("|")
+            fun older() { ws.put("w", AutoNightWindow.Store.PLAN, text); ws.put("w", AutoNightWindow.Store.DAY_KEY, "2026-12-07") }
+            fun page(now: LocalDateTime) = AutoWindowUi.of(s, "w", now, false)
+            older()
+            assertEquals("$fields: the switch stays on", true, page(evening).on)
+            assertEquals("$fields: no old plan on the page", null, page(evening).plan)
+            assertEquals("$fields: nor as the app's own night", null, s.own("w"))
+            assertEquals(AutoNightWindow.Wait.WATCH, page(evening).wait)
+            assertEquals("nor after midnight", AutoNightWindow.Wait.AFTERNOON, page(evening.plusHours(3)).wait)
+            assertTrue("$fields: nothing written before the run", written.isEmpty())
+            assertTrue(AutoNightWindowRunner.run(s, "w", evening, fake, null))
+            assertEquals(evening.toLocalDate(), page(evening).plan!!.day)
+            assertFalse(AutoNightWindowRunner.run(s, "w", evening.plusMinutes(2), fake, null))
+            // Too few nights: that run counts, no new one every 2 minutes, and the page says what is missing.
+            older()
+            val none = object : AutoNightWindowRunner.Io by fake { override fun watchNights() = emptyList<NightRow>() }
+            assertTrue(AutoNightWindowRunner.run(s, "w", evening, none, null))
+            assertFalse(AutoNightWindowRunner.run(s, "w", evening.plusMinutes(2), none, null))
+            assertEquals(AutoNightWindow.Wait.NIGHTS, page(evening).wait)
+            assertEquals(null, page(evening).plan)
+        }
+    }
+
+    @Test fun whatTheNextPlanWaitsFor() {
+        val w = AutoNightWindow.Wait.entries.associateBy { it.name }
+        assertEquals(w["AFTERNOON"], AutoNightWindow.wait(evening.withHour(10), "2026-12-06", false))
+        assertEquals("the quiet night: not before the night is read", w["SLEEP"], AutoNightWindow.wait(evening, null, true))
+        assertEquals(w["SLEEP"], AutoNightWindow.wait(evening.withHour(15), "2026-12-06", true))
+        assertEquals(w["AFTERNOON"], AutoNightWindow.wait(evening.withHour(10), "2026-12-06", true))
+        assertEquals(w["WATCH"], AutoNightWindow.wait(evening, "2026-12-06", false))
+        assertEquals("ran, without a plan", w["NIGHTS"], AutoNightWindow.wait(evening, "2026-12-07", true))
+        assertEquals("and after midnight", w["NIGHTS"], AutoNightWindow.wait(evening.plusHours(3), "2026-12-07", false))
+        assertEquals("turned on after midnight", w["AFTERNOON"], AutoNightWindow.wait(evening.plusHours(3), null, false))
+    }
+
+    @Test fun turnedOffWhileItRunsNothingIsWritten() = runBlocking {
+        store.setOn("w", true)
+        val offMeanwhile = object : AutoNightWindowRunner.Io by fake {
+            override suspend fun read(): Map<String, Any?> { store.setOn("w", false); return onWatch }
+        }
+        assertTrue(AutoNightWindowRunner.run(store, "w", evening, offMeanwhile, null))
+        assertEquals(emptyList<Pair<String, String>>(), written)
     }
 
     // A write the link let down does not count as today's run: tried again at the next check, 3 writes a day at most;
@@ -262,7 +438,6 @@ class AutoNightWindowTest {
     @Test fun aFailureOnTheLinkIsTriedAgainUpToThreeTimesADay() = runBlocking {
         AutoNightWindowRunner.resetForTest()
         AutoNightWindowRunner.log = { lines += it }
-        val afternoon = LocalDateTime.of(2026, 12, 7, 15, 0)
         store.setOn("w", true)
         var writes = 0
         var outcome: WriteOutcome = WriteOutcome.Failed(io.github.excusemi.pulsesquared.watchvalues.SettingReasons.BUSY)

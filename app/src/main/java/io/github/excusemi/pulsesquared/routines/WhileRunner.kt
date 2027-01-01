@@ -143,6 +143,7 @@ object WhileRunner {
         val c = context.applicationContext
         AppLog.log(LogSource.App, what)
         said.keys.removeAll { it.startsWith("$watch/") }
+        lastRead.keys.removeAll { it.startsWith("$watch/") }
         WhileWorker.schedule(c, anyOn(c))
         io.github.excusemi.pulsesquared.providers.core.FactUse.changed(c)
         // The face's routine runs through the face's own runner (its facts, the pin, faces that cannot be shown now).
@@ -156,6 +157,7 @@ object WhileRunner {
     fun restored(context: Context) {
         val c = context.applicationContext
         said.clear()
+        lastRead.clear()
         WhileWorker.schedule(c, anyOn(c))
         io.github.excusemi.pulsesquared.providers.core.FactUse.changed(c)
         watches(c).forEach { w -> runCatching { io.github.excusemi.pulsesquared.autoface.AutoFaceRunner.routineChanged(c, w) } }
@@ -165,13 +167,16 @@ object WhileRunner {
     }
 
     /** Tests: nothing runs any more, a step under way has ended. */
-    internal fun resetForTest() { scope.coroutineContext.cancelChildren(); kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(5_000) { scope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.join() } } }; facts = null; timer = null; said.clear() }
+    internal fun resetForTest() { scope.coroutineContext.cancelChildren(); kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeoutOrNull(5_000) { scope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.join() } } }; facts = null; timer = null; said.clear(); lastRead.clear() }
 
     /**
      * One check of every connected watch's routines, started after this call. Safe to call often: those who ask while a
      * check waits for its turn share it ([SharedTurns]).
      */
     suspend fun check(context: Context): Unit = PerWatch.eachLive { address -> checkOne(context.applicationContext, address) }
+
+    /** Per watch and routine: when its check last read the watch, in this process ([WhileResolver.readsWatch]). */
+    private val lastRead = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     private fun once(key: String, value: String, line: String) {
         if (said.put(key, value) != value) AppLog.log(LogSource.App, line)
@@ -256,8 +261,17 @@ object WhileRunner {
         val label = label(r, watch)
         val settings = r.sets.mapNotNull(SettingsCatalog::find)
         val catalog = entry.catalog()
-        val held = catalog.read(settings).mapValues { (_, v) -> v?.let(SettingValue::encode) }
         val pick = WhileResolver.pick(r, snap)
+        // The case stays and its values are set: the watch is read for it once an hour, and not in the quiet night.
+        val readKey = WhileResolver.readKey(watch, r.id, runCatching { io.github.excusemi.pulsesquared.data.repository.Watches.of(PerWatch.acting())?.linkNumber }.getOrNull())
+        val nowMs = System.currentTimeMillis()
+        val waitingNow = runCatching { catalog.queue.of(watch) }.getOrDefault(emptyMap()).mapValues { SettingValue.encode(it.value.value) }
+        if (!WhileResolver.readsWatch(r, pick, last, waitingNow, io.github.excusemi.pulsesquared.utils.QuietNight.routinesPaused(watch), lastRead[readKey], nowMs)) {
+            once("$watch/${r.id}/read", WhileResolver.caseKey(r, pick), "$label: the case stays and its values are set, the watch is read for it once an hour and not in the quiet night")
+            return
+        }
+        lastRead[readKey] = nowMs
+        val held = catalog.read(settings).mapValues { (_, v) -> v?.let(SettingValue::encode) }
         val decided = WhileResolver.decide(r, pick, held, last)
         // Kept by hand until tomorrow ([HandKeep]): not written; counted as set, so after that it waits for the next case.
         val handKept = decided.writes.keys.filter { HandKeep.kept(c, watch, it) }

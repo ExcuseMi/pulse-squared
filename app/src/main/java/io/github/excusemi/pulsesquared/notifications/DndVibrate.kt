@@ -37,7 +37,7 @@ data class DndVibrateState(
 data class DndVibrateStep(val writes: Map<String, String>, val state: DndVibrateState, val unread: Boolean = false)
 
 /**
- * "Vibrate only during Do Not Disturb" (off until turned on, on the Alert patterns page): while the phone's Do Not
+ * "Vibrate only during Do Not Disturb" (off until turned on, on the Alerts page): while the phone's Do Not
  * Disturb is on, the watch's sound for calls, notifications and alerts is off and its vibration on; the person's
  * values are kept and put back when Do Not Disturb ends (or the switch goes off). Only what still holds the value
  * written here is put back, so a change made meanwhile stays. The same mechanics as [WatchSound] (the routine "Watch

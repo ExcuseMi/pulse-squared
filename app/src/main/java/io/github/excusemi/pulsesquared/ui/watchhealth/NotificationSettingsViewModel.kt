@@ -77,6 +77,9 @@ class NotificationSettingsViewModel @Inject constructor(
             // The wait for the watch gave up: said, not "Reading" for ever; the top bar's refresh tries again.
             else if (_ui.value.sounds == null) _ui.update { it.copy(message = context.getString(R.string.watchset_no_answer_connect)) }
             _ui.update { it.copy(working = false) }
+            // The busy watch kept the read back: read once it is free.
+            if (_ui.value.sounds == null && access.keptBack(NotificationSoundCodec.CODE) != null)
+                reads.whenFree(io.github.excusemi.pulsesquared.session.ScreenWatch.address(), retry = ::refresh)
         }
     }
 

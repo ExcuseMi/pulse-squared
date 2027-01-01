@@ -14,7 +14,9 @@ data class Face(val face: String, val item: String? = null) {
         const val CUSTOM = "custom"
         const val STEPS = "steps"
         const val TIDE = "tide"
-        val SLEEP_ITEMS = listOf("sleep_score_and_level", "sleep_time")
+        /** The sleep items the watch draws only for a night with a score, a rating and a level ([AutoFaceState.sleepRated]). */
+        val RATED_ITEMS = listOf("sleep_score_and_level", "sleep_rating")
+        val SLEEP_ITEMS = RATED_ITEMS + "sleep_time"
         val HR_ITEMS = listOf("heart_rate", "highest_lowest_heart_rate")
         val CUSTOM_STEPS = Face(CUSTOM, "steps")
         val CUSTOM_HR = Face(CUSTOM, "heart_rate")
@@ -109,6 +111,8 @@ data class AutoFaceState(
     val sleepDate: String? = null,
     val sleepScore: Long? = null,
     val sleepTotalMin: Long? = null,
+    /** Last night's record has the sleep rating and the recharge level; null not known. */
+    val sleepRated: Boolean? = null,
     /** health.sleep_date at 05:00: a newer one is last night, processed. */
     val sleepBefore: String? = null,
     /** Awake, last night not in yet. */
@@ -164,6 +168,8 @@ sealed interface AutoFaceInput {
          * null: [at]. A read just before midnight handled just after it keeps its own day.
          */
         val stepsAt: Long? = null,
+        /** The night has the sleep rating and the recharge level ([FaceFacts.rated]); null without a night. */
+        val sleepRated: Boolean? = null,
     ) : AutoFaceInput
     data class HrMode(override val at: Long, val mode: String) : AutoFaceInput
     /** [hrAt]: as for [Values], the newest trusted heart rate in the history (0: none lately). */

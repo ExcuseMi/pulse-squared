@@ -103,6 +103,65 @@ class RawSettingsReaderTest {
         assertEquals(RawSettings.CODES.size - 3, reader.values().size)
     }
 
+    /** Field 0.1.520, the watch's idle link: 17 % of the reads took over 1.5 s; such a value was dropped and not asked again for 30 minutes. */
+    @Test
+    fun aReadWithoutAnAnswerKeepsItsValueAndIsAskedAgainAtTheNextCall() = runBlocking {
+        var now = 0L
+        var answers = true
+        val fake = Fake { code -> if (code == 0x41 && !answers) emptyList() else ok(code) }
+        val reader = RawSettingsReader(clock = { now })
+        reader.refresh(fake)
+        now = 30 * 60_000L
+        answers = false
+        reader.refresh(fake)
+        assertEquals("the value of before stays", "41 01 02", reader.values()["0x41"])
+        now += 1_000
+        answers = true
+        val before = fake.asked.size
+        reader.refresh(fake)
+        assertEquals("only that one is asked again", listOf(0x41), fake.asked.drop(before))
+        // Twice in a row without an answer: it counts as read and the value is unknown, as a code the watch ignores.
+        now += 30 * 60_000L
+        answers = false
+        reader.refresh(fake)
+        now += 1_000
+        reader.refresh(fake)
+        assertNull(reader.values()["0x41"])
+        val asked = fake.asked.size
+        now += 1_000
+        reader.refresh(fake)
+        assertEquals("not asked a third time within the half hour", asked, fake.asked.size)
+    }
+
+    /** A read gets 3 s, and one call stays under the 5 s a variable gets: the codes left over are read at the next call. */
+    @Test
+    fun aCallGivesEachReadTheIdleLinksTimeAndEndsBeforeAVariablesLimit() = runBlocking {
+        var now = 0L
+        val timeouts = mutableListOf<Long>()
+        val slow = object : RawRequester {
+            val asked = mutableListOf<Int>()
+            override suspend fun request(code: Int, timeoutMs: Long): List<String> {
+                asked += code
+                timeouts += timeoutMs
+                // The idle link: 0.7 s a read; the last one of the call gets no answer in what was left.
+                val took = minOf(700L, timeoutMs)
+                now += if (asked.size % 6 == 0) timeoutMs else took
+                return if (asked.size % 6 == 0) emptyList() else ok(code)
+            }
+        }
+        val reader = RawSettingsReader(clock = { now })
+        reader.refresh(slow)
+        assertEquals(RawSettingsReader.REPLY_TIMEOUT_MS, timeouts.first())
+        assertEquals("1.5 s was the limit before", 3_000L, RawSettingsReader.REPLY_TIMEOUT_MS)
+        assertTrue("the call ended at $now ms", now <= RawSettingsReader.BUDGET_MS && RawSettingsReader.BUDGET_MS < 5_000)
+        assertEquals("five answered, the sixth was cut short by the call's end", 6, slow.asked.size)
+        // The one cut short does not count as read: the next call starts with it.
+        val cut = slow.asked.last()
+        now += 60_000
+        reader.refresh(slow)
+        assertEquals(cut, slow.asked[6])
+    }
+
     @Test
     fun noCodeIsReadBareThatTheLibraryRefusesBare() {
         for (code in RawSettings.CODES) {

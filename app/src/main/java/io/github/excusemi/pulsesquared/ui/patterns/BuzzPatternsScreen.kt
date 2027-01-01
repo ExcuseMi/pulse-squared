@@ -1,15 +1,10 @@
 package io.github.excusemi.pulsesquared.ui.patterns
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -17,36 +12,36 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import kotlinx.coroutines.launch
 import io.github.excusemi.pulsesquared.R
 import io.github.excusemi.pulsesquared.notifications.BuzzPattern
+import io.github.excusemi.pulsesquared.notifications.DndChoice
 import io.github.excusemi.pulsesquared.search.searchTarget
+import io.github.excusemi.pulsesquared.ui.catalog.CategoryViewModel
 import io.github.excusemi.pulsesquared.ui.design.GroupCard
-import io.github.excusemi.pulsesquared.ui.design.InfoNote
 import io.github.excusemi.pulsesquared.ui.design.RowText
 import io.github.excusemi.pulsesquared.ui.design.Space
-import io.github.excusemi.pulsesquared.ui.design.SwDialog
 import io.github.excusemi.pulsesquared.ui.design.SwListRow
 import io.github.excusemi.pulsesquared.ui.design.SwScreen
 import io.github.excusemi.pulsesquared.watch.AppStores
 
-/** What the page does: a pattern's choice for Do Not Disturb, the vibrate-only switch, a try on the watch. */
+/** What the page does: the choice for Do Not Disturb, the vibrate-only switch, a try on the watch. */
 class PatternActions(
-    /** The pattern [id] plays the pattern of the second id during Do Not Disturb. */
-    val setDnd: (String, String) -> Unit = { _, _ -> },
-    /** Plays a pattern on the watch; [connected]: a watch is there to try it on. */
+    val setDnd: (DndChoice) -> Unit = {},
+    /** Plays one on the watch; [connected]: a watch is there to try it on. */
     val tryOn: (BuzzPattern) -> Unit = {},
     val connected: Boolean = false,
     /** "Vibrate only during Do Not Disturb". */
     val vibrateOnly: Boolean = false,
     val setVibrateOnly: (Boolean) -> Unit = {},
-    /** "Show the app name": a chat's or email's first line on the watch starts with its app. */
+    /** The Do Not Disturb choice came from an older version's and is quieter for some alerts; not picked since. */
+    val dndQuieter: Boolean = false,
 )
 
 /**
@@ -56,20 +51,22 @@ class PatternActions(
 internal fun vibrateOnlyChange(on: Boolean, set: () -> Unit, check: () -> Unit): String {
     set()
     check()
-    return "Alert patterns: vibrate only during Do Not Disturb ${if (on) "on" else "off"}"
+    return "Alerts: vibrate only during Do Not Disturb ${if (on) "on" else "off"}"
 }
 
-/** Alert patterns: the four, app-wide, each with its pattern during Do Not Disturb. Each change is kept at once. */
+/** Alerts: what the three choices do, app-wide, and what of them stays during Do Not Disturb. Each change is kept at once. */
 @Composable
 fun BuzzPatternsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val store = remember { AppStores.buzzPatterns(context) }
-    var patterns by remember { mutableStateOf(store.all()) }
+    var dnd by remember { mutableStateOf(store.dnd()) }
     var vibrateOnly by remember { mutableStateOf(store.vibrateOnlyInDnd()) }
+    var quieter by remember { mutableStateOf(store.dndQuieter()) }
     fun write(block: () -> String) = io.github.excusemi.pulsesquared.utils.StoreWrites.launch("buzz pattern") {
         val line = block()
-        patterns = store.all()
+        dnd = store.dnd()
         vibrateOnly = store.vibrateOnlyInDnd()
+        quieter = store.dndQuieter()
         io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, line)
     }
     // The connection is no flow here: read again now and then while the page shows.
@@ -77,21 +74,21 @@ fun BuzzPatternsScreen(onBack: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) {
         while (true) { connected = io.github.excusemi.pulsesquared.smartalarm.SmartAlarmRunner.live != null; kotlinx.coroutines.delay(3_000) }
     }
-    val title = stringResource(R.string.bz_try_title)
     val res = context.resources
     SwScreen(stringResource(R.string.bz_title), onBack = onBack) {
-        BuzzPatternsContent(patterns, PatternActions(
-            setDnd = { id, to -> write { store.setDnd(id, to); "Alert patterns: during Do Not Disturb $id plays $to" } }, // never 1: a pattern id, then a verb (the App log line)
-            tryOn = { p -> PatternTry.play(p, title, PatternText.line(res, p)) },
+        BuzzPatternsContent(dnd, PatternActions(
+            setDnd = { to -> write { store.setDnd(to); "Alerts: during Do Not Disturb ${to.key}" } },
+            tryOn = { p -> PatternTry.play(p, PatternTry.message(res, p)) },
             connected = connected,
             vibrateOnly = vibrateOnly,
+            dndQuieter = quieter,
             setVibrateOnly = { on ->
                 write { vibrateOnlyChange(on, set = { store.setVibrateOnlyInDnd(on) }, check = { io.github.excusemi.pulsesquared.notifications.DndVibrate.changed(context) }) }
             },
         )) {
             // How the shown watch alerts for calls and notifications (0x42): only a watch with coded settings has it.
             if (io.github.excusemi.pulsesquared.ui.watchhealth.hasSettingsDriver()) {
-                val vm: io.github.excusemi.pulsesquared.ui.watchhealth.NotificationSettingsViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
+                val vm: io.github.excusemi.pulsesquared.ui.watchhealth.NotificationSettingsViewModel = hiltViewModel()
                 val ui by vm.ui.collectAsState()
                 // "How the watch alerts" comes once the watch is back (this page has no refresh of its own).
                 io.github.excusemi.pulsesquared.ui.design.RereadOnReconnect(ui.needsRead, ui.working, vm::refresh, vm.reads)
@@ -99,85 +96,145 @@ fun BuzzPatternsScreen(onBack: () -> Unit) {
                 val canVibrate = io.github.excusemi.pulsesquared.ui.watchhealth.canVibrate()
                 io.github.excusemi.pulsesquared.ui.watchhealth.PhoneEventAlerts(ui, { e, so, vi -> vm.setEvent(e, so, vi, canSound, canVibrate) }, canSound, canVibrate, onResume = vm::resumed)
             }
+            // The text direction and the pop-up size: nothing for a watch without them.
+            val text: CategoryViewModel = hiltViewModel()
+            androidx.compose.runtime.LaunchedEffect(Unit) { text.open(io.github.excusemi.pulsesquared.ui.watchhealth.NOTIFICATION_TEXT) }
+            io.github.excusemi.pulsesquared.ui.design.WhileShown(text.reread)
+            val textUi by text.ui.collectAsState()
+            io.github.excusemi.pulsesquared.ui.watchhealth.NotificationTextGroup(textUi, text::change, text::refresh, text::retrySave)
         }
     }
 }
 
 @Composable
-fun BuzzPatternsContent(patterns: List<BuzzPattern>, actions: PatternActions = PatternActions(), editing: BuzzPattern? = null,
-    /** How the watch alerts for calls and notifications (beep, vibrate or both), under the patterns. */
+fun BuzzPatternsContent(dnd: DndChoice, actions: PatternActions = PatternActions(),
+    /** What is special about a ring on the watch shown ([RingNote]). */
+    ringNote: String? = ringNote(),
+    /** How the watch alerts for calls and notifications (beep, vibrate or both), and the notification text's settings. */
     watch: @Composable () -> Unit = {}) {
-    var edit by remember { mutableStateOf(editing) }
     Column(verticalArrangement = Arrangement.spacedBy(Space.gap)) {
-        GroupCard(rows = patterns.map { p ->
-            @Composable {
-                val during = patterns.firstOrNull { it.id == p.dnd } ?: p
-                // Only in the list cannot get quieter: no Do Not Disturb part.
-                SwListRow(patternName(p), Modifier.testTag("bz:${p.id}").searchTarget("buzz/${p.id}"),
-                    subtitle = if (p.id == BuzzPattern.LIST) patternText(p) else stringResource(R.string.bz_row, patternText(p), patternName(during)),
-                    icon = Icons.Filled.Vibration, onClick = { edit = p })
-            }
-        })
-        InfoNote(stringResource(R.string.bz_note))
-        GroupCard(title = stringResource(R.string.bz_dnd_group), rows = listOf {
-            Column(Modifier.testTag(VIBRATE_TAG).searchTarget("buzz/dnd_vibrate")) {
-                io.github.excusemi.pulsesquared.ui.design.SettingSwitchRow(RowText(stringResource(R.string.bz_dnd_vibrate), stringResource(R.string.bz_dnd_vibrate_line)),
-                    actions.vibrateOnly, actions.setVibrateOnly)
-            }
-        })
+        WhatEachDoes(ringNote)
+        GroupCard(title = stringResource(R.string.bz_dnd_group), rows = listOf(
+            {
+                val res = LocalContext.current.resources
+                Column(Modifier.testTag(DND_TAG).searchTarget("buzz/dnd")) {
+                    io.github.excusemi.pulsesquared.ui.design.SettingChoiceRow(RowText(stringResource(R.string.bz_dnd), stringResource(R.string.bz_dnd_sub)),
+                        DndChoice.entries.map { PatternText.dnd(res, it) }, dnd.ordinal) { actions.setDnd(DndChoice.entries[it]) }
+                    if (actions.dndQuieter) io.github.excusemi.pulsesquared.ui.design.InfoNote(stringResource(R.string.bz_dnd_quieter),
+                        Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp))
+                }
+            },
+            {
+                Column(Modifier.testTag(VIBRATE_TAG).searchTarget("buzz/dnd_vibrate")) {
+                    io.github.excusemi.pulsesquared.ui.design.SettingSwitchRow(RowText(stringResource(R.string.bz_dnd_vibrate), stringResource(R.string.bz_dnd_vibrate_line)),
+                        actions.vibrateOnly, actions.setVibrateOnly)
+                }
+            },
+        ))
         watch()
-    }
-    edit?.let { p ->
-        PatternDialog(patterns.firstOrNull { it.id == p.id } ?: p, patterns, actions, onDismiss = { edit = null }) { to ->
-            edit = null
-            actions.setDnd(p.id, to)
-        }
+        GroupCard(title = stringResource(R.string.bz_try), rows = listOf {
+            // As outside Do Not Disturb; a watch without vibration beeps.
+            Column(Modifier.fillMaxWidth().padding(16.dp).searchTarget("buzz/try"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (p in BuzzPattern.DEFAULTS.filter { !it.silent }) io.github.excusemi.pulsesquared.ui.design.SwButton(patternName(p), { actions.tryOn(p) },
+                    Modifier.fillMaxWidth().testTag(TRY_TAG + p.id), kind = io.github.excusemi.pulsesquared.ui.design.ButtonKind.OUTLINED, enabled = actions.connected)
+                if (!actions.connected) Text(stringResource(R.string.bz_try_away), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        })
     }
 }
+
+/** The three choices in full, always in view, with what holds for all of them. */
+@Composable
+private fun WhatEachDoes(ringNote: String?) {
+    GroupCard(title = stringResource(R.string.bz_how_title), rows = listOf {
+        Column(Modifier.fillMaxWidth().padding(16.dp).testTag(HOW_TAG), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            HowLine(stringResource(R.string.bz_how_list), Modifier.searchTarget("buzz/list"))
+            HowLine(stringResource(R.string.bz_how_normal), Modifier.searchTarget("buzz/normal"))
+            HowLine(listOfNotNull(stringResource(R.string.bz_how_ring), ringNote?.let { "$it." }).joinToString(" "), Modifier.searchTarget("buzz/ring"))
+            for (id in listOf(R.string.bz_how_beep, R.string.bz_how_icon, R.string.bz_how_stays)) HowLine(stringResource(id))
+        }
+    })
+}
+
+@Composable
+private fun HowLine(text: String, modifier: Modifier = Modifier) = Text(text, modifier, style = MaterialTheme.typography.bodyMedium)
+
+/** "What each choice does". */
+const val HOW_TAG = "bz-how"
+
+/** The Do Not Disturb choice's row. */
+const val DND_TAG = "bz-dnd"
+
+/**
+ * What to know about Ring like a call on one watch, near the choice: its calls do not vibrate, so it plays as a buzz
+ * ([io.github.excusemi.pulsesquared.notifications.WatchNotifications.playable]), or its model was not checked (only the GBX-H5600 was).
+ */
+object RingNote {
+    /** From the kept [model] flags and the watch's Calls vibration ([call], null: not read). Null: nothing to say, or no watch known. Pure. */
+    fun of(model: Map<String, String>, call: Boolean?): Int? = when {
+        !io.github.excusemi.pulsesquared.notifications.WatchNotifications.rings(model, call) -> R.string.bz_ring_as_buzz
+        model["name"].isNullOrBlank() || model["name"].orEmpty().contains("GBX-H5600", ignoreCase = true) -> null
+        else -> R.string.bz_ring_unchecked
+    }
+
+    /** For the watch the screens show. */
+    fun now(context: android.content.Context): String? = runCatching {
+        val w = io.github.excusemi.pulsesquared.session.ScreenWatch.key()
+        of(io.github.excusemi.pulsesquared.watchvalues.ModelCaps.of(AppStores.watchStore(context), w), io.github.excusemi.pulsesquared.watchreset.WatchResets.callVibration(w))
+    }.getOrNull()?.let(io.github.excusemi.pulsesquared.i18n.AppLanguage.resources(context)::getString)
+}
+
+@Composable
+fun ringNote(): String? = LocalContext.current.let { c -> remember(c) { RingNote.now(c) } }
 
 /** The vibrate-only switch's row. */
 const val VIBRATE_TAG = "bz-dnd-vibrate"
 
-/** The "Show the app name" switch's row. */
-
-/** A pattern in words, also outside a screen (the routines' choices). */
+/** The three in words, also outside a screen (the routines' choices). */
 object PatternText {
-    /** The app's word for Only in the list, Normal, Important and Urgent. */
-    fun name(res: android.content.res.Resources, p: BuzzPattern): String = when (p.id) {
-        BuzzPattern.IMPORTANT -> res.getString(R.string.bz_important)
-        BuzzPattern.URGENT -> res.getString(R.string.bz_urgent)
-        BuzzPattern.LIST -> res.getString(R.string.bz_list)
-        else -> res.getString(R.string.bz_normal)
+    /** The app's word for Only in the list, Buzz and Ring like a call; any older or unknown id is Buzz. */
+    fun name(res: android.content.res.Resources, p: BuzzPattern): String = res.getString(when (p.id) {
+        BuzzPattern.LIST -> R.string.bz_list
+        BuzzPattern.RING -> R.string.bz_ring
+        else -> R.string.bz_normal
+    })
+
+    /** What it does, in one line under its name wherever it is picked; [note]: [RingNote]'s, under a ring. */
+    fun text(res: android.content.res.Resources, p: BuzzPattern, note: String? = null): String = when {
+        p.ring -> listOfNotNull(res.getString(R.string.bz_ring_line), note).joinToString(". ")
+        p.silent -> res.getString(R.string.bz_list_line)
+        else -> res.getString(R.string.bz_normal_line)
     }
 
-    /** "2 times", "Once", "Not on the screen, no buzz or sound". */
-    fun text(res: android.content.res.Resources, p: BuzzPattern): String =
-        if (p.silent) res.getString(R.string.bz_list_line) else res.getQuantityString(R.plurals.bz_n, p.count, p.count)
+    fun dnd(res: android.content.res.Resources, d: DndChoice): String = res.getString(when (d) {
+        DndChoice.ALWAYS -> R.string.bz_dnd_always
+        DndChoice.BUZZ -> R.string.bz_dnd_buzz
+        DndChoice.LIST -> R.string.bz_list
+    })
 
-    /** "Important (2 times)". */
-    fun line(res: android.content.res.Resources, p: BuzzPattern): String = res.getString(R.string.bz_line, name(res, p), text(res, p))
+    /** Each as a choice of a routine step: id to its name. */
+    fun choices(res: android.content.res.Resources, list: List<BuzzPattern>): List<Pair<String, String>> = list.map { it.id to name(res, it) }
 
-    /** Each pattern as a choice of a routine step: id to its line. */
-    fun choices(res: android.content.res.Resources, list: List<BuzzPattern>): List<Pair<String, String>> = list.map { it.id to line(res, it) }
+    /** As [choices], with what each does under it. */
+    fun options(res: android.content.res.Resources, list: List<BuzzPattern>, note: String? = null): List<io.github.excusemi.pulsesquared.routine.model.Option> =
+        list.map { io.github.excusemi.pulsesquared.routine.model.Option(it.id, name(res, it), text(res, it, note), was(it.id)) }
+
+    /** The older ids that are [id] now ([BuzzPattern.current]). */
+    fun was(id: String): Set<String> = if (id == BuzzPattern.NORMAL) BuzzPattern.OLD else emptySet()
 }
 
 @Composable
 fun patternName(p: BuzzPattern): String = PatternText.name(LocalContext.current.resources, p)
 
-@Composable
-fun patternText(p: BuzzPattern): String = PatternText.text(LocalContext.current.resources, p)
-
-@Composable
-fun patternLine(p: BuzzPattern): String = PatternText.line(LocalContext.current.resources, p)
-
-/** Opens the patterns page from a pattern choice; null where there is no way there (tests). Kept for the pages that provide it. */
+/** Opens the Alerts page from a choice; null where there is no way there (tests). Kept for the pages that provide it. */
 val LocalOpenPatterns = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /**
- * One row with the chosen pattern's name ([selected] an id; one gone reads as Normal); a tap opens [PatternPickDialog].
+ * One row with the chosen pattern's name ([selected] an id; an older one reads as Buzz); a tap opens [PatternPickDialog].
  * [none]: "None" comes first, picked as [BuzzPattern.NONE] ([noneLine] under it): the pattern also says whether the
- * watch is told at all. [first]: an option before the patterns ("As the app"), picked as null. No count, gap or silent
- * controls here: a pattern is changed on its page only.
+ * watch is told at all. [first]: an option before the patterns ("As the app"), picked as null. What each
+ * does is under it in the list.
  */
 @Composable
 fun PatternChoiceRow(title: String, patterns: List<BuzzPattern>, selected: String?, modifier: Modifier = Modifier, subtitle: String? = null,
@@ -186,7 +243,7 @@ fun PatternChoiceRow(title: String, patterns: List<BuzzPattern>, selected: Strin
     val value = when {
         none && selected == BuzzPattern.NONE -> stringResource(R.string.bz_none)
         first != null && selected == null -> first
-        else -> patternName(patterns.firstOrNull { it.id == selected } ?: patterns.firstOrNull { it.id == BuzzPattern.NORMAL } ?: patterns.first())
+        else -> patternName(patterns.firstOrNull { it.id == BuzzPattern.current(selected) } ?: patterns.firstOrNull { it.id == BuzzPattern.NORMAL } ?: patterns.first())
     }
     SwListRow(title, modifier, subtitle = subtitle, onClick = { open = true }, trailing = {
         Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -194,7 +251,7 @@ fun PatternChoiceRow(title: String, patterns: List<BuzzPattern>, selected: Strin
     if (open) PatternPickDialog(title, patterns, selected, first, none, noneLine, onPick = { open = false; onPick(it) }, onDismiss = { open = false })
 }
 
-/** The four patterns to pick one: each by name with what it does under it; "None" ([none]) and [first] before them. */
+/** The patterns to pick one: each by name with what it does under it; "None" ([none]) and [first] before them. */
 @Composable
 fun PatternPickDialog(title: String, patterns: List<BuzzPattern>, selected: String?, first: String? = null, none: Boolean = false, noneLine: String? = null,
     onPick: (String?) -> Unit, onDismiss: () -> Unit) {
@@ -203,10 +260,11 @@ fun PatternPickDialog(title: String, patterns: List<BuzzPattern>, selected: Stri
         first?.let { Triple<String?, String, String>(null, it, "") },
     )
     val offset = lead.size
+    val note = ringNote()
     val options = lead.map { it.second } + patterns.map { patternName(it) }
-    val lines = lead.map { it.third } + patterns.map { patternText(it) }
+    val lines = lead.map { it.third } + patterns.map { PatternText.text(LocalContext.current.resources, it, note) }
     val normal = patterns.indexOfFirst { it.id == BuzzPattern.NORMAL }.coerceAtLeast(0)
-    val at = patterns.indexOfFirst { it.id == selected }.let { i ->
+    val at = patterns.indexOfFirst { it.id == BuzzPattern.current(selected) }.let { i ->
         when {
             i >= 0 -> i + offset
             else -> lead.indexOfFirst { it.first == selected }.takeIf { it >= 0 } ?: (normal + offset)
@@ -217,59 +275,26 @@ fun PatternPickDialog(title: String, patterns: List<BuzzPattern>, selected: Stri
     }, onDismiss, lines = lines)
 }
 
-/**
- * One pattern: what it does, its pattern during Do Not Disturb (one of the four, picked at once; none for Only in the
- * list, which cannot get quieter) and a try on the watch. The count is fixed.
- */
-@Composable
-private fun PatternDialog(p: BuzzPattern, patterns: List<BuzzPattern>, actions: PatternActions, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    SwDialog(patternName(p), onDismiss, confirm = stringResource(R.string.ok), onConfirm = onDismiss) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(patternText(p), style = MaterialTheme.typography.bodyMedium)
-            if (p.id != BuzzPattern.LIST) {
-                Label(stringResource(R.string.bz_dnd))
-                patterns.forEach { o -> Radio(patternName(o), patternText(o), p.dnd == o.id, "bz-dnd-${o.id}") { onPick(o.id) } }
-            }
-            // The pattern itself, as it plays outside Do Not Disturb; a watch without vibration beeps it.
-            io.github.excusemi.pulsesquared.ui.design.SwButton(stringResource(R.string.bz_try), { actions.tryOn(p) },
-                Modifier.fillMaxWidth().padding(top = 8.dp).testTag(TRY_TAG), kind = io.github.excusemi.pulsesquared.ui.design.ButtonKind.OUTLINED,
-                enabled = actions.connected)
-            if (!actions.connected) Text(stringResource(R.string.bz_try_away), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
+/** The buttons under "Try on the watch", with the id behind it. */
+const val TRY_TAG = "bz-try-"
 
-@Composable
-private fun Label(text: String) =
-    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-
-@Composable
-private fun Radio(text: String, line: String?, on: Boolean, tag: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
-        RadioButton(on, onClick = onClick)
-        Column {
-            Text(text, style = MaterialTheme.typography.bodyLarge)
-            line?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-    }
-}
-
-/** The editor's "Try on the watch" button. */
-const val TRY_TAG = "bz-try"
-
-/** Plays a pattern on the watch the app shows: one notification, the pattern's buzzes (or beeps), logged. */
+/** Plays a pattern on the watch the app shows: one notification, as it alerts, logged. */
 object PatternTry {
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
-    fun play(p: BuzzPattern, title: String, text: String) {
+    /** What it sends: the choice's name first (the watch's list shows that), then what it does, over the text's lines. */
+    fun message(res: android.content.res.Resources, p: BuzzPattern): org.avmedia.gshockapi.AppNotification {
+        val does = PatternText.text(res, p)
+        return io.github.excusemi.pulsesquared.notifications.Glance.test(org.avmedia.gshockapi.NotificationType.GENERIC, PatternText.name(res, p),
+            res.getString(R.string.bz_try_title), if (p.ring) does else res.getString(R.string.bz_try_text, does))
+    }
+
+    fun play(p: BuzzPattern, n: org.avmedia.gshockapi.AppNotification) {
         scope.launch {
             val address = io.github.excusemi.pulsesquared.data.repository.Watches.actingAddress()
-            val n = org.avmedia.gshockapi.AppNotification.create(org.avmedia.gshockapi.NotificationType.GENERIC,
-                org.avmedia.gshockapi.NotificationIds.timestamp(java.time.LocalDateTime.now()), title, title, text)
             val outcome = runCatching { address?.let { io.github.excusemi.pulsesquared.notifications.WatchNotifications.forWatch(it) }?.send(n, p, io.github.excusemi.pulsesquared.notifications.DndWay.ALWAYS) }.getOrNull()
             io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
-                "Alert pattern tried on the watch: ${p.logText()}, " + if (outcome == org.avmedia.gshockapi.casio.NotificationSender.Outcome.SENT) "sent" else "not sent (${outcome ?: "no watch"})")
+                "Alert tried on the watch: ${p.id}, " + if (outcome == org.avmedia.gshockapi.casio.NotificationSender.Outcome.SENT) "sent" else "not sent (${outcome ?: "no watch"})")
         }
     }
 }

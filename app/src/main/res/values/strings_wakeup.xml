@@ -150,4 +150,10 @@
     <string name="wakeup_watch_text_again">No answer in time, so the alarm started again. Answer on your phone.</string>
     <string name="wakeup_watch_text_loud">The phone rings. Do the stop task on your phone.</string>
     <string name="wakeup_watch_title_still">Still in bed? Stop on your phone</string>
+    <string name="wakeup_watch_ring_alarm">Wake-up %1$s</string>
+    <string name="wakeup_watch_ring_alarm_short">Wake-up</string>
+    <string name="wakeup_watch_ring_awake">Are you awake?</string>
+    <string name="wakeup_watch_ring_still">Still in bed?</string>
+    <string name="wakeup_watch_ring_stop">Stop on your phone</string>
+    <string name="wakeup_watch_ring_answer">Answer on your phone</string>
 </resources>

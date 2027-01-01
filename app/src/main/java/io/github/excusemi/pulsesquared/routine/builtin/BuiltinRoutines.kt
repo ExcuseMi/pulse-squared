@@ -209,7 +209,7 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         suggestion("ntfy", R.string.rt_sg_ntfy, R.string.rt_sg_ntfy_about, Group.MESSAGES, Call(NTFY, mapOf(PRIORITY to Arg.Ids(listOf(ANY)))),
             message(R.string.rt_sg_msg_title, R.string.rt_sg_msg_text), asks = listOf("trigger.$TOPICS"), conditions = notAsleep),
         suggestion("ntfy_urgent", R.string.rt_sg_ntfy_urgent, R.string.rt_sg_ntfy_urgent_about, Group.MESSAGES, Call(NTFY, mapOf(PRIORITY to Arg.Ids(listOf(URGENT)))),
-            message(R.string.rt_sg_msg_title, R.string.rt_sg_msg_text, URGENT_PATTERN), asks = listOf("trigger.$TOPICS")),
+            message(R.string.rt_sg_msg_title, R.string.rt_sg_msg_text, NORMAL), asks = listOf("trigger.$TOPICS")),
         suggestion("email", R.string.rt_sg_email, R.string.rt_sg_email_about, Group.MESSAGES, Call(EMAIL),
             message(R.string.rt_sg_email_title, R.string.rt_sg_email_text), asks = listOf("trigger.$ACCOUNTS"), conditions = notAsleep),
     )
@@ -325,7 +325,6 @@ class BuiltinRoutines(private val w: (Int) -> String, private val day: (DayOfWee
         /** The forward step's "Show the app name": a chat's or email's first line starts with its app. */
         const val APP_NAME = "app_name"
         const val NORMAL = "normal"
-        const val URGENT_PATTERN = "urgent"
         /** The provider of the app's own suggestions. */
         const val SUGGEST = "app:suggest"
 

@@ -34,36 +34,28 @@ class NotificationBuzzesTest {
     private var connected = true
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** The gaps asked between buzzes (the pattern's, in ms); each waits 30 ms here. */
-    private val gaps = java.util.Collections.synchronizedList(mutableListOf<Long>())
     private var way = AlertWay.BUZZ
-    /** The pattern's clock: moved by each wait. */
-    private val clock = java.util.concurrent.atomic.AtomicLong(1_000_000L)
 
     private fun watch() = WatchNotifications(
         WatchNotificationList(mem), sendRaw = { sent += it; NotificationSender.Outcome.SENT }, deleteRaw = { NotificationSender.Outcome.SENT },
-        connected = { connected }, log = { lines += it }, gapMs = 0, buzzWait = { gaps += it; clock.addAndGet(it); delay(30) },
-        buzzClock = { clock.get() }, buzzScope = scope, way = { way },
+        connected = { connected }, log = { lines += it }, gapMs = 0, buzzScope = scope, way = { way },
     )
 
-    private val important = BuzzPattern(BuzzPattern.IMPORTANT, 2)
-    private val urgent = BuzzPattern(BuzzPattern.URGENT, 3)
+    private val normal = BuzzPattern.NORMAL_PATTERN
+    private val saved = BuzzPatterns(Mem())
     private val silent = BuzzPattern(BuzzPattern.LIST, 0)
 
     private fun n(title: String, key: String) = AppNotification(NotificationType.MESSAGE, "20261201T090000", "WhatsApp", title, "Text", key = key)
 
-    @Test fun threeBuzzesWriteTheSameNotificationThreeTimesAndKeepIt(): Unit = runBlocking {
-        val w = watch()
-        assertEquals(NotificationSender.Outcome.SENT, w.send(n("a", "k1"), urgent))
-        delay(300)
-        assertEquals(3, sent.size)
-        // Quick: the gap the wake-up and Remote help's buzz test proved on the watch.
-        assertEquals(listOf(2_500L, 2_500L), gaps)
-        assertEquals(1, sent.map { it.id }.distinct().size)
-        assertTrue(sent.all { it.alert && it.title == "a" })
-        // Still in the watch's list (nothing deleted), kept once; one line for the writes again, none per buzz.
-        assertEquals(1, WatchNotificationList(mem).load().size)
-        assertEquals(listOf("Buzz pattern urgent 3: notification ${sent[0].id} written again 2 of 2 times for its buzzes"), lines)
+    /** What was two and three buzzes: one write, one line in the watch's list, and it does buzz. */
+    @Test fun aSavedImportantOrUrgentBuzzesOnce(): Unit = runBlocking {
+        for (old in BuzzPattern.OLD) {
+            sent.clear()
+            assertEquals(NotificationSender.Outcome.SENT, watch().send(n(old, old), saved.get(old)))
+            delay(100)
+            assertEquals(old, listOf(true to NotificationType.MESSAGE), sent.map { it.alert to it.type })
+        }
+        assertTrue(lines.isEmpty())
     }
 
     @Test fun oneBuzzWritesOnceAndSaysNothingMore(): Unit = runBlocking {
@@ -73,35 +65,9 @@ class NotificationBuzzesTest {
         assertTrue(lines.isEmpty())
     }
 
-    @Test fun repeatsCutShortSayWhy() {
-        assertEquals("Buzz pattern important 2: notification 7 written again 0 of 1 time for its buzzes (stopped: a newer one, the link gone or removed on the phone)",
-            WatchNotifications.repeatLine(important, 7, 0))
-    }
-
     @Test fun oneBuzzIsTodaysOneWrite(): Unit = runBlocking {
         watch().send(n("a", "k1"))
         delay(150)
-        assertEquals(1, sent.size)
-    }
-
-    @Test fun aNewerNotificationStopsTheOlderOnesBuzzes(): Unit = runBlocking {
-        val w = watch()
-        w.send(n("old", "k1"), urgent)
-        w.send(n("new", "k2"))
-        delay(300)
-        assertEquals(listOf("old", "new"), sent.map { it.title })
-    }
-
-    @Test fun removedOnThePhoneOrTheLinkGoneStopsTheBuzzes(): Unit = runBlocking {
-        val w = watch()
-        w.send(n("a", "k1"), urgent)
-        w.removed("k1")
-        delay(200)
-        assertEquals(1, sent.size)
-        sent.clear()
-        w.send(n("b", "k2"), urgent)
-        connected = false
-        delay(200)
         assertEquals(1, sent.size)
     }
 
@@ -125,14 +91,12 @@ class NotificationBuzzesTest {
         assertFalse(f.toString().contains("mom", ignoreCase = true))
     }
 
-    @Test fun aWatchWithoutVibrationBeepsTheSameCountAndGap(): Unit = runBlocking {
+    @Test fun aWatchWithoutVibrationBeeps(): Unit = runBlocking {
         way = AlertWay.BEEP
-        watch().send(n("a", "k1"), important)
-        delay(200)
-        // The same writes: the watch gives its own alert (a beep) for each, the same count and gap.
-        assertEquals(2, sent.size)
-        assertEquals("Buzz pattern important 2: this watch has no vibration, beeped 2 times", lines.first())
-        assertEquals(listOf(2_500L), gaps)
+        watch().send(n("a", "k1"), normal)
+        delay(100)
+        assertEquals(1, sent.size)
+        assertEquals("Alert normal: this watch has no vibration, beeped", lines.first())
     }
 
     @Test fun theWayOfAWatchComesFromItsModelFlags() {
@@ -141,103 +105,30 @@ class NotificationBuzzesTest {
         assertEquals(AlertWay.BEEP, AlertWay.of(mapOf("vibrate" to "0", "hasOperationTone" to "0")))
         // Never connected (nothing kept): the buzz, as before.
         assertEquals(AlertWay.BUZZ, AlertWay.of(emptyMap()))
-        assertEquals("Buzz pattern important: watch GW-B5600 has no vibration, beeped 2 times", AlertWay.line(important, "important", "GW-B5600", AlertWay.BEEP))
-        assertNull(AlertWay.line(important, "important", "GW-B5600", AlertWay.BUZZ))
+        assertEquals("Alert normal: watch GW-B5600 has no vibration, beeped", AlertWay.line(normal, "GW-B5600", AlertWay.BEEP))
+        assertNull(AlertWay.line(normal, "GW-B5600", AlertWay.BUZZ))
     }
 
-    @Test fun thePlayerWaitsTheGapBeforeEachBuzzButTheFirstAndStopsWhenToldTo(): Unit = runBlocking {
-        val waits = mutableListOf<Long>()
-        val sends = mutableListOf<Int>()
-        var t = 0L
-        assertEquals(3, BuzzPlayer.play(urgent, now = { t }, wait = { waits += it; t += it }) { sends += it; true })
-        assertEquals(listOf(0, 1, 2), sends)
-        assertEquals(listOf(2_500L, 2_500L), waits)
-        waits.clear(); sends.clear()
-        // From the second (a notification's first write went already); a refused write ends it.
-        assertEquals(1, BuzzPlayer.play(urgent, from = 1, now = { t }, wait = { waits += it; t += it }) { sends += it; it < 2 })
-        assertEquals(listOf(1, 2), sends)
-        assertEquals(0, BuzzPlayer.play(silent) { error("no buzz") })
-        // 1.5 s lost buzzes on the watch: the quick gap stays above it.
-        assertEquals(true, BuzzPattern.GAP_MS >= 2_500L)
-    }
-
-    @Test fun aSlowWriteDoesNotStretchTheRhythm(): Unit = runBlocking {
-        // Each write takes 400 ms on a slow link: the buzzes still land 2.5 s apart, not 2.9 s.
-        var t = 0L
-        val landed = mutableListOf<Long>()
-        val waits = mutableListOf<Long>()
-        BuzzPlayer.play(urgent, now = { t }, wait = { waits += it; t += it }) { t += 400; landed += t; true }
-        assertEquals(listOf(400L, 2_900L, 5_400L), landed)
-        assertEquals(listOf(2_100L, 2_100L), waits)
-    }
-
-    @Test fun urgentAndImportantSendEveryBuzzEvenLateAtLeastTheMinimumGapApart(): Unit = runBlocking {
-        // Seen: the second write of Urgent landed 15 s after the first. The third still goes, 2 s after it landed.
-        var t = 0L
-        val landed = mutableListOf<Long>()
-        var late: Pair<Int, Long>? = null
-        val written = BuzzPlayer.play(urgent, from = 1, now = { t }, wait = { t += it }, onLate = { i, ms -> late = i to ms }) {
-            t += if (it == 1) 12_700 else 300; landed += t; true
-        }
-        assertEquals(2, written)
-        assertEquals(listOf(15_200L, 17_500L), landed)
-        assertEquals(1 to 12_700L, late)
-        assertEquals("Buzz pattern urgent 3: notification 7 written again 2 of 2 times for its buzzes (buzz 2 landed 12.7 s late on a slow link, every buzz still sent)",
-            WatchNotifications.repeatLine(urgent, 7, written, late))
-        assertEquals("Buzz pattern urgent 3: notification 7 written again 1 of 2 times for its buzzes (buzz 2 landed 12.7 s late on a slow link, every buzz still sent until stopped: a newer one, the link gone or removed on the phone)",
-            WatchNotifications.repeatLine(urgent, 7, 1, late))
-        assertTrue(BuzzPlayer.sendsAll(important))
-        assertFalse(BuzzPlayer.sendsAll(BuzzPattern.NORMAL_PATTERN))
-        assertFalse(BuzzPlayer.sendsAll(silent))
-    }
-
-    @Test fun normalAndLighterEndThePatternWhenABuzzLandsLate(): Unit = runBlocking {
-        // Normal has one buzz today; the rule holds for any count it may get.
-        val normal3 = BuzzPattern(BuzzPattern.NORMAL, 3)
-        var t = 0L
-        val landed = mutableListOf<Long>()
-        var late: Pair<Int, Long>? = null
-        val written = BuzzPlayer.play(normal3, from = 1, now = { t }, wait = { t += it }, onLate = { i, ms -> late = i to ms }) {
-            t += if (it == 1) 12_700 else 300; landed += t; true
-        }
-        assertEquals(1, written)
-        assertEquals(listOf(15_200L), landed)
-        assertEquals(1 to 12_700L, late)
-        assertEquals("Buzz pattern normal 3: notification 7 written again 1 of 2 times for its buzzes (buzz 2 landed 12.7 s late on a slow link, the rest left out)",
-            WatchNotifications.repeatLine(normal3, 7, written, late))
-    }
-
-    @Test fun aLittleLateKeepsTheMinimumGapAfterTheBuzzBefore(): Unit = runBlocking {
-        // The second lands 2 s late (within the limit): the third still waits 2 s after it, not at once.
-        var t = 0L
-        val landed = mutableListOf<Long>()
-        BuzzPlayer.play(urgent, from = 1, now = { t }, wait = { t += it }) { t += if (it == 1) 2_000 else 0; landed += t; true }
-        assertEquals(listOf(4_500L, 6_500L), landed)
-    }
-
-    @Test fun exactlyFourFixedPatternsAppWideEachWithItsPatternDuringDnd() {
+    @Test fun theThreeAreAppWideWithOneChoiceDuringDnd() {
         val st = BuzzPatterns(Mem())
-        assertEquals(listOf(BuzzPattern.LIST, BuzzPattern.NORMAL, BuzzPattern.IMPORTANT, BuzzPattern.URGENT), st.all().map { it.id })
-        assertEquals(listOf(0, 1, 2, 3), st.all().map { it.count })
-        // Until the person picks one: itself, nothing changes.
+        assertEquals(listOf(BuzzPattern.LIST to 0, BuzzPattern.NORMAL to 1, BuzzPattern.RING to 1), st.all().map { it.id to it.count })
+        // Until the person picks one: nothing changes.
         assertTrue(st.all().all { it.dnd == it.id })
         assertEquals(BuzzPattern.NORMAL, st.get("own:gone").id)
-        st.setDnd(BuzzPattern.IMPORTANT, BuzzPattern.LIST)
-        assertEquals(BuzzPattern.LIST, st.get(BuzzPattern.IMPORTANT).dnd)
-        // Never a pattern that is not one of the four.
-        st.setDnd(BuzzPattern.NORMAL, "own:x")
-        assertEquals(BuzzPattern.NORMAL, st.get(BuzzPattern.NORMAL).dnd)
-        st.setDnd(BuzzPattern.IMPORTANT, BuzzPattern.IMPORTANT)
-        assertTrue(st.dndChoices().isEmpty())
+        fun dnd(c: DndChoice) = st.setDnd(c).let { st.all().map { it.dnd } }
+        assertEquals(listOf("list", "normal", "normal"), dnd(DndChoice.BUZZ))
+        assertEquals(listOf("list", "list", "list"), dnd(DndChoice.LIST))
+        assertEquals(DndChoice.LIST, st.dnd())
+        assertEquals(listOf("list", "normal", "ring"), dnd(DndChoice.ALWAYS))
         assertFalse(st.vibrateOnlyInDnd())
         st.setVibrateOnlyInDnd(true)
         assertTrue(st.vibrateOnlyInDnd())
     }
 
-    @Test fun sendAMessageBuzzesNormalWhenSentImportantWhenNotUnlessSet() {
+    @Test fun sendAMessageBuzzesWhateverTheResultUnlessSet() {
         val M = io.github.excusemi.pulsesquared.messages.MessageStep
         assertEquals(BuzzPattern.NORMAL, M.patternOf(emptyMap(), true))
-        assertEquals(BuzzPattern.IMPORTANT, M.patternOf(emptyMap(), false))
+        assertEquals(BuzzPattern.NORMAL, M.patternOf(emptyMap(), false))
         assertEquals("own:p", M.patternOf(mapOf(M.FAILED_PATTERN to "own:p"), false))
     }
 

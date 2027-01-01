@@ -19,6 +19,8 @@ data class TestNotificationForm(
     val timestamp: String = now(),
     /** How the watch alerts for it: an alert pattern's id (Normal: one buzz). */
     val pattern: String = io.github.excusemi.pulsesquared.notifications.BuzzPattern.NORMAL,
+    /** The type in words, the second line between [title] and [text]; filled in when it is sent. */
+    val typeName: String = "",
 ) {
     /** What stops a send: a time the watch can't read, or a name or title over the frame's 255 bytes. */
     enum class Problem { BAD_TIME, APP_TOO_LONG, TITLE_TOO_LONG }
@@ -31,8 +33,14 @@ data class TestNotificationForm(
             else -> null
         }
 
-    /** The text and short text over their limits are cut by the library, as for a phone notification. */
-    fun build(): AppNotification = AppNotification.create(type, timestamp, app, title, text, shortText)
+    /**
+     * The title, [typeName] and the text, each in its own field, so a Full pop-up shows more than a Simple one. With the title or
+     * text empty: on the watch's two lines like the app's other messages, [app] only when both are empty. Too long is cut.
+     */
+    fun build(): AppNotification =
+        if (listOf(title, text, typeName).all { io.github.excusemi.pulsesquared.notifications.Glance.clean(it).isNotEmpty() })
+            io.github.excusemi.pulsesquared.notifications.Glance.test(type, title, typeName, text, shortText, timestamp)
+        else io.github.excusemi.pulsesquared.notifications.Glance.own(type, title, text, app, shortText, timestamp)
 
     companion object {
         // The library's limits (AppNotification.create) and the frame's length byte.

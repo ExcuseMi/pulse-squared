@@ -98,7 +98,7 @@ class CpuLineTest {
             Task(7, 50, "DefaultDispatch", 11_000), Task(7, 99, "DefaultDispatch", 1_500), Task(8, 60, "OkHttp TaskRunn", 3_000), Task(9, 61, "annas.server", 4_000),
         )
         assertEquals("Processor time: 30.0 s in the last 60 min (coroutines 2.0 s, ended threads 28.0 s (coroutines 10.0 s, network 3.0 s))" +
-            "; event history written 0 times, settings 9 times (facts 5, watch face 4)", CpuLine.line(before, now, 1, seen))
+            "; event history written 0 times, settings 9 times (changes: facts 5, watch face 4)", CpuLine.line(before, now, 1, seen))
     }
 
     @Test fun thePartsOfTheAppComeLast() {

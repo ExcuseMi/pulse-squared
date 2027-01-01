@@ -379,7 +379,7 @@ object SmartAlarmRunner {
         val write = step.write ?: return Triple(if (want == null) Held<SmartValue>() else step.state, true, true)
         diffs += WatchAlarmMapper.difference("smart alarm", WatchAlarmMapper.shown(held.on, held.minutes), WatchAlarmMapper.shown(write.on, write.minutes))
         run.writing = true
-        val ok = writeSmart(catalog, write, held)
+        val ok = urgent { writeSmart(catalog, write, held) }
         AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: smart alarm " + (if (write.on) "%02d:%02d, window %d min".format(write.minutes / 60, write.minutes % 60, write.window) else "off") +
             if (ok) "" else ", not written")
         return Triple(when {
@@ -419,11 +419,21 @@ object SmartAlarmRunner {
     }.getOrElse { Timber.w(it, "Wake-up alarms: the backups of earlier ids were not looked up"); emptyList() }
 
     /** Writes the watch's regular alarms [named]: with a driver its checked write, read back (true only when the watch kept them). */
-    private suspend fun writeAlarms(context: Context, e: WatchEntry, named: List<org.avmedia.gshockapi.model.Alarm>): Boolean =
+    private suspend fun writeAlarms(context: Context, e: WatchEntry, named: List<org.avmedia.gshockapi.model.Alarm>): Boolean = urgent {
         if (e.alarms().byDriver()) runCatching { e.alarms().write(named) }
             .onFailure { AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: writing the watch failed: ${it.message ?: it.javaClass.simpleName}") }
             .getOrDefault(false)
         else e.actions().getAction(ActionContainer.SetAlarmAction::class.java).runWithAlarms(context, named)
+    }
+
+    /**
+     * A write of the watch's wake-up alarms asks for the short connection interval at once, as before single settings
+     * reads stopped asking: its reads, writes and reads back are about ten frames. Without a link [block] runs as it is.
+     */
+    private suspend fun <T> urgent(block: suspend () -> T): T {
+        val watch = runCatching { io.github.excusemi.pulsesquared.data.repository.Watches.acting() }.getOrNull() ?: return block()
+        return watch.withShortInterval("wake-up alarm write", block)
+    }
 
     /**
      * The backup slot: its index (claimed when first needed: one that already rings at the backup's time, else an alarm

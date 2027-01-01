@@ -127,6 +127,9 @@ object AppDataArchive {
 
     /** No entry is read past this (a damaged or hostile file cannot fill the memory). */
     const val MAX_ENTRY_BYTES = 128L * 1024 * 1024
+    /** The parts of one file, and their size in all as unpacked. */
+    const val MAX_ENTRIES = 2_000
+    const val MAX_TOTAL_BYTES = 512L * 1024 * 1024
 
     private val gson: Gson = GsonBuilder().serializeNulls().create()
     private val mapType = object : TypeToken<Map<String, String>>() {}.type
@@ -173,10 +176,16 @@ object AppDataArchive {
         try {
             val zip = ZipInputStream(input.buffered())
             try {
+                var entries = 0
+                var total = 0L
                 while (true) {
                     val e = zip.nextEntry ?: break
                     if (e.isDirectory) continue
+                    // A file of our own holds a few dozen parts: one with far more, or far larger in all, is not read on.
+                    if (++entries > MAX_ENTRIES) return ArchiveRead.NotOurs
                     val bytes = readBounded(zip) ?: return ArchiveRead.NotOurs
+                    total += bytes.size
+                    if (total > MAX_TOTAL_BYTES) return ArchiveRead.NotOurs
                     val text = bytes.toString(Charsets.UTF_8)
                     when {
                         e.name == MANIFEST -> {
@@ -208,14 +217,17 @@ object AppDataArchive {
             return ArchiveRead.NotOurs
         }
         val m = manifest?.takeIf { it.format in 1..FORMAT && it.watches != null } ?: return ArchiveRead.NotOurs
-        return ArchiveRead.Ok(AppDataContent(m.copy(leftOut = m.leftOut.orEmpty()), settings, history, prefs, stores, food, places, secretPrefs = secretPrefs, routines = routines))
+        // A manifest written by hand can leave out what the app always writes: Gson then gives null where Kotlin says never.
+        @Suppress("USELESS_ELVIS")
+        val whole = m.copy(app = m.app ?: "", leftOut = m.leftOut.orEmpty(), secretPrefs = m.secretPrefs ?: emptyMap())
+        return ArchiveRead.Ok(AppDataContent(whole, settings, history, prefs, stores, food, places, secretPrefs = secretPrefs, routines = routines))
     }
 
     /** JSON can leave a list out: Gson then gives null where Kotlin says never. */
     @Suppress("SENSELESS_COMPARISON", "USELESS_ELVIS")
     private fun complete(s: HistorySnapshot) = HistorySnapshot(
         s.days ?: emptyList(), s.hours ?: emptyList(), s.nights ?: emptyList(), s.hrSlots ?: emptyList(), s.spo2 ?: emptyList(),
-        s.workouts ?: emptyList(), s.laps ?: emptyList(), s.samples ?: emptyList(), s.routePoints ?: emptyList(),
+        s.workouts ?: emptyList(), s.laps ?: emptyList(), s.samples ?: emptyList(), s.routePoints ?: emptyList(), s.minuteDays ?: emptyList(),
     )
 
     private fun readBounded(zip: ZipInputStream): ByteArray? {

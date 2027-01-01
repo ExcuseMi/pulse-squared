@@ -115,7 +115,7 @@ object AppActions {
             }
             // A routine's buzz shows on the watch as a notification: held while notifications to the watch are paused.
             AutomationsProvider.BUZZ -> if (io.github.excusemi.pulsesquared.notifications.NotificationPause.held("routine buzz")) StepResult.done("no buzz, notifications to the watch are paused")
-                else buzz(c, target, AppStores.buzzPatterns(c).get(p[AutomationsProvider.F_PATTERN] ?: BuzzPattern.IMPORTANT), c.getString(R.string.bind_provider), ctx.trigger)
+                else buzz(c, target, AppStores.buzzPatterns(c).get(p[AutomationsProvider.F_PATTERN]), buzzTitle(c, ctx.trigger), "", source = ctx.routine)
             AutomationsProvider.SEND -> {
                 val out = messageSend(c, target, p).run(p, ctx.trigger)
                 when (val r = out.result) {
@@ -151,44 +151,67 @@ object AppActions {
     private suspend fun thrown(block: suspend () -> Unit): StepResult =
         try { block(); StepResult.done() } catch (e: kotlin.coroutines.cancellation.CancellationException) { throw e } catch (e: Throwable) { StepResult.failed(e.message ?: e.javaClass.simpleName) }
 
+    /** A bare buzz says which [routine] it is (the time comes under it), else "Routines". */
+    internal fun buzzTitle(c: Context, routine: String): String = routine.ifBlank { c.getString(R.string.bind_provider) }
+
     /**
-     * Buzzes [target] as [asked] says: the same call alert again under one id, the pattern's gap apart, the one
-     * entry on the watch removed after; done with how many were written. Silent: nothing is sent.
+     * Buzzes [target] once, or rings it like a call ([asked]): one call alert, its entry on the watch marked read after a
+     * buzz (a ring ends by itself). Only in the list: nothing is sent.
      */
-    private suspend fun buzz(c: Context, target: String?, asked: BuzzPattern, title: String, text: String): StepResult {
-        // While the phone's Do Not Disturb is on: the pattern's Do Not Disturb pattern; a bare buzz has no list item worth keeping.
+    private suspend fun buzz(c: Context, target: String?, asked: BuzzPattern, title: String, text: String, source: String = "app"): StepResult {
+        // While the phone's Do Not Disturb is on: what the person chose for it; a bare buzz has no list item worth keeping.
         val dnd = io.github.excusemi.pulsesquared.notifications.DndPatterns.pick(asked, io.github.excusemi.pulsesquared.notifications.PhoneDnd.filter(),
             io.github.excusemi.pulsesquared.notifications.DndWay.APP) { AppStores.buzzPatterns(c).get(it) }
         dnd.line?.let { AppLog.log(LogSource.App, "Buzz the watch: $it") }
-        val pattern = dnd.pattern
-        if (pattern.silent) return StepResult.done(if (dnd.line != null) "Do Not Disturb, no buzz" else "silent pattern, no buzz")
+        if (dnd.pattern.silent) return StepResult.done(if (dnd.line != null) "Do Not Disturb, no buzz" else "silent pattern, no buzz")
         val hub = c.appEntry().pluginHub()
         val w = target ?: return StepResult.failed(StepReasons.NO_WATCH)
         val address = hub.addressOf(WatchId(w)) ?: return StepResult.failed(StepReasons.NOT_CONNECTED)
-        // Decided per watch from its model: vibration, else beeps with the same count and gap.
+        val on = io.github.excusemi.pulsesquared.notifications.WatchNotifications.forWatch(address)
+        val pattern = on?.playable(dnd.pattern) ?: dnd.pattern
+        // Decided per watch from its model: vibration, else a beep.
         val way = hub.alertWay(address)
-        io.github.excusemi.pulsesquared.notifications.AlertWay.line(pattern, pattern.logText(), io.github.excusemi.pulsesquared.session.WatchLabel.of(address) ?: w, way)
+        io.github.excusemi.pulsesquared.notifications.AlertWay.line(pattern, io.github.excusemi.pulsesquared.session.WatchLabel.of(address) ?: w, way)
             ?.let { AppLog.log(LogSource.App, it) }
         val nid = org.avmedia.gshockapi.NotificationIds.next()
-        var sent = 0
-        try {
-            io.github.excusemi.pulsesquared.notifications.BuzzPlayer.play(pattern) { if (hub.buzzWatch(address, nid, title, text, io.github.excusemi.pulsesquared.plugins.PluginHub.ROUTINE_BUZZ)) sent++; true }
-        } finally {
-            hub.deleteBuzz(address, nid, io.github.excusemi.pulsesquared.plugins.PluginHub.ROUTINE_BUZZ)
-        }
-        val n = pattern.count
-        return if (sent == 0) StepResult.failed(StepReasons.NOT_WRITTEN_TO_WATCH)
-            else StepResult.done("$sent of $n ${if (way == io.github.excusemi.pulsesquared.notifications.AlertWay.BEEP) "beeps" else "buzzes"} (${pattern.logText()})")
+        val did = if (way == io.github.excusemi.pulsesquared.notifications.AlertWay.BEEP) "beep" else "buzz"
+        return ringOrBuzz(
+            if (pattern.ring && on != null) ({ on.longBuzz(io.github.excusemi.pulsesquared.plugins.buzzNote(c, nid, title, text), source) }) else null, did,
+            buzz = { hub.buzzWatch(address, nid, title, text, io.github.excusemi.pulsesquared.plugins.PluginHub.ROUTINE_BUZZ) },
+            delete = { hub.deleteBuzz(address, nid, io.github.excusemi.pulsesquared.plugins.PluginHub.ROUTINE_BUZZ) },
+        )
     }
 
-    /** The watch [target] told how an action went: the sent pattern (Normal) when [ok], else the failure pattern (Important). */
+    /**
+     * [ring]: a ring ends by itself, no delete (that would mark it read); null of it: it could not ring, so it is a buzz.
+     * A [buzz] ([did]: its word) is followed by its [delete], never while the watch still buzzes.
+     */
+    internal suspend fun ringOrBuzz(ring: (suspend () -> org.avmedia.gshockapi.casio.NotificationSender.Outcome?)?, did: String,
+        buzz: suspend () -> Boolean, delete: suspend () -> Unit, buzzMs: Long = BUZZ_MS): StepResult {
+        ring?.invoke()?.let { out ->
+            return if (out == org.avmedia.gshockapi.casio.NotificationSender.Outcome.SENT) StepResult.done("ring sent") else StepResult.failed(StepReasons.NOT_WRITTEN_TO_WATCH)
+        }
+        var sent = false
+        try {
+            sent = buzz()
+            if (sent) kotlinx.coroutines.delay(buzzMs)
+        } finally {
+            delete()
+        }
+        return if (sent) StepResult.done("$did sent") else StepResult.failed(StepReasons.NOT_WRITTEN_TO_WATCH)
+    }
+
+    /** Longer than one buzz of the watch. */
+    private const val BUZZ_MS = 2_000L
+
+    /** The watch [target] told how an action went ([ok]), with one buzz. */
     suspend fun buzzResult(c: Context, target: String?, ok: Boolean, title: String, text: String): Boolean =
-        buzz(c.applicationContext, target, AppStores.buzzPatterns(c).get(if (ok) BuzzPattern.NORMAL else BuzzPattern.IMPORTANT), title, text).ok
+        buzz(c.applicationContext, target, AppStores.buzzPatterns(c).get(BuzzPattern.NORMAL), title, text).ok
 
     /**
      * "Send a message" in the app: the ways to send ([io.github.excusemi.pulsesquared.messages.MessageChannels]), the
      * phone's place where the app may use it, and the watch [target] buzzed as the step's patterns ([params]) say:
-     * Normal when sent, Important when not, unless set. At night too: a buzz is no setting write.
+     * Buzz, unless set. At night too: a buzz is no setting write.
      */
     fun messageSend(context: Context, target: String?, params: Map<String, String> = emptyMap()): io.github.excusemi.pulsesquared.messages.MessageSend {
         val c = context.applicationContext

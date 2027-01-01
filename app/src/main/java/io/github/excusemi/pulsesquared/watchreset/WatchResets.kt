@@ -706,6 +706,17 @@ object WatchResets {
         }
     }
 
+    /** Whether [watch] vibrates for a call as last read (0x42: the vibration mode, and in Custom the Call bit); null: not known. */
+    fun callVibration(watch: String): Boolean? = callVibration(valueNow(watch, "notification_vibration_mode") as? String, valueNow(watch, ALERTS) as? String)
+
+    /** As above from the kept [mode] and the choices per alert ([choices], [alertsOf]). Pure. */
+    internal fun callVibration(mode: String?, choices: String?): Boolean? = when (mode) {
+        null -> null
+        "off" -> false
+        "on" -> true
+        else -> choices?.takeIf { it.length == 8 }?.substring(4, 6)?.toIntOrNull(16)?.let { it and 1 != 0 }
+    }
+
     // ---- Values ----
 
     const val HR = "hr_measurement"

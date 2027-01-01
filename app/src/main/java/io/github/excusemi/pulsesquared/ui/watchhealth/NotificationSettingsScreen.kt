@@ -12,6 +12,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import io.github.excusemi.pulsesquared.catalog.Category
+import io.github.excusemi.pulsesquared.catalog.CategoryIcon
+import io.github.excusemi.pulsesquared.catalog.Section
 import io.github.excusemi.pulsesquared.catalog.SettingsCatalog
 import io.github.excusemi.pulsesquared.ui.catalog.CategoryUi
 import io.github.excusemi.pulsesquared.ui.catalog.CategoryViewModel
@@ -26,11 +29,11 @@ import io.github.excusemi.pulsesquared.ui.design.SwScreen
 import org.avmedia.gshockapi.io.NotificationSoundCodec
 
 /**
- * Watch sound and vibration (Routines > What reaches you), in four groups: Alerts (the Watch alerts switch with the
+ * Watch sound and vibration (Routines > What reaches you), in three groups: Alerts (the Watch alerts switch with the
  * routine button of "Watch sound", then a row per event of the watch itself: "Sound and vibration", "Vibration only",
- * ...), Quiet, Notification text, and Other sounds (button tones, the hourly signal with its routine button, the
- * alarms' chime of other watches). Calls and notifications are on Alert patterns ([PhoneEventAlerts]). The sound and vibration
- * modes are no rows: per event is the one model ([WatchAlerts]).
+ * ...), Quiet, and Other sounds (button tones, the hourly signal with its routine button, the alarms' chime of other
+ * watches). Calls and notifications ([PhoneEventAlerts]) and Notification text ([NotificationTextGroup]) are on Alerts.
+ * The sound and vibration modes are no rows: per event is the one model ([WatchAlerts]).
  */
 @Composable
 fun NotificationSettingsScreen(
@@ -105,7 +108,7 @@ fun NotificationSettingsContent(
     SwScreen(title, onBack = onBack, refreshing = cat.loading || (ui.working && ui.sounds == null), onRefresh = onRefresh,
         save = shown, saveLabel = stringResource(R.string.work_saving, title),
         readingLabel = stringResource(R.string.load_reading)) {
-        io.github.excusemi.pulsesquared.ui.design.WatchWriteStatus({ id -> SettingsCatalog.NOTIFICATIONS.settings.any { it.id == id } })
+        io.github.excusemi.pulsesquared.ui.design.WatchWriteStatus({ id -> id !in NOTIFICATION_TEXT_IDS && SettingsCatalog.NOTIFICATIONS.settings.any { it.id == id } })
         // Until the watch gave the settings: the line that says so, no switch that looks off.
         if (!io.github.excusemi.pulsesquared.ui.catalog.CategoryLoadLine(cat, onRefresh)) {
             ui.message?.takeIf { cat.load == io.github.excusemi.pulsesquared.ui.design.Load.Failed }?.let { InfoNote(it, signal = true) }
@@ -173,9 +176,6 @@ fun NotificationSettingsContent(
             ?.takeIf { "notification_off_at_night" in visible }
         if (quietRows.isNotEmpty()) GroupCard(title = stringResource(R.string.notify_group_quiet), rows = quietRows, note = nightNote)
 
-        // Notification text: the direction of the texts.
-        row("notification_language")?.let { GroupCard(title = stringResource(R.string.notify_group_text), rows = listOf(it)) }
-
         // Other sounds: the button tones, the hourly signal (the catalog's, or the alarms' on other watches) and its When rule.
         val otherRows = listOfNotNull<@Composable () -> Unit>(
             row("button_tone"),
@@ -190,7 +190,7 @@ fun NotificationSettingsContent(
 }
 
 /**
- * Alert patterns' "How the watch alerts" group: Calls and Notifications (events 0 and 1), each sound and vibration,
+ * The Alerts page's "How the watch alerts" group: Calls and Notifications (events 0 and 1), each sound and vibration,
  * sound only or vibration only (no Off: that is the Watch alerts switch and Quiet). Shown only once the watch's value
  * was read; written as the watch page writes an event ([WatchAlerts.withEvent]). With Watch alerts off the rows wait
  * for the switch (the kept choices stay as they are).
@@ -234,6 +234,32 @@ fun PhoneEventAlerts(ui: NotificationSettingsUi, onEvent: (Int, Boolean?, Boolea
     ui.message?.let { InfoNote(it, signal = true) }
 }
 
+/** The settings of the Alerts page's "Notification text" group, in its order. */
+internal val NOTIFICATION_TEXT_IDS = listOf("notification_popup_size", "notification_language")
+
+/** Those settings, read and written together as one category: one read of the watch. */
+internal val NOTIFICATION_TEXT = Category("notification_text", "", "", CategoryIcon.NOTIFICATIONS, "accent",
+    listOf(Section("text", "", NOTIFICATION_TEXT_IDS.mapNotNull { SettingsCatalog.find(it) })), generic = false)
+
+/**
+ * The Alerts page's "Notification text" group: the direction of the texts and how much of a message the pop-up shows.
+ * Nothing for a watch without these settings; without values, the reading or not connected line in place of the rows.
+ */
+@Composable
+fun NotificationTextGroup(ui: CategoryUi, onChange: (String, Any) -> Unit = { _, _ -> }, onRefresh: () -> Unit = {}, onRetrySave: (() -> Unit)? = null) {
+    val rows = io.github.excusemi.pulsesquared.ui.catalog.shownSettings(ui)
+    if (rows.isEmpty()) return
+    val title = stringResource(R.string.notify_group_text)
+    io.github.excusemi.pulsesquared.ui.design.TrackSave(ui.saver.save, stringResource(R.string.work_saving, title), onRetrySave)
+    if (ui.load != io.github.excusemi.pulsesquared.ui.design.Load.Ready) io.github.excusemi.pulsesquared.ui.design.SectionLabel(title)
+    if (io.github.excusemi.pulsesquared.ui.catalog.CategoryLoadLine(ui, onRefresh))
+        GroupCard(title = title, rows = rows.map { s -> { SettingRow(s, ui, onChange) } }, reading = ui.loading)
+    // Under the rows, so it is in view at "Try on the watch" too: a change that still waits is not in what the try shows.
+    val waits = rows.filter { it.id in ui.saver.waiting }.map { io.github.excusemi.pulsesquared.ui.catalog.catalogStrings().title(it) }
+    if (waits.isEmpty()) io.github.excusemi.pulsesquared.ui.design.WatchWriteStatus({ it in NOTIFICATION_TEXT_IDS })
+    else io.github.excusemi.pulsesquared.ui.design.WatchWriteStatusLine(io.github.excusemi.pulsesquared.ui.design.WatchWriteState(waits))
+}
+
 /**
  * Beep and vibration both off for calls or notifications (or Watch alerts off): the watch only lights up for them, and
  * with its silent mode on not even that. The app cannot see silent mode, so it says so whenever it applies.
@@ -246,15 +272,15 @@ private fun SilentModeWarning(s: WatchAlerts.Shown) {
 
 const val SILENT_WARNING_TAG = "notify-silent-warning"
 
-/** Alert patterns' "How the watch alerts" group while the watch's value is not read. */
+/** The Alerts page's "How the watch alerts" group while the watch's value is not read. */
 const val PHONE_ALERTS_NOT_READ_TAG = "phone-alerts-not-read"
 
-/** Calls and other notifications (events 0 and 1): on Alert patterns, beside how many times. */
+/** Calls and other notifications (events 0 and 1): on Alerts, beside how many times. */
 internal val PHONE_EVENTS: List<Pair<Int, Int>> = listOf(0 to R.string.notify_how_calls, 1 to R.string.notify_how_notifications)
 
 /**
  * The watch's own events in two groups, by the event's place in [NotificationSoundCodec.EVENTS]: what a training
- * does, what the watch itself reports. Calls and other notifications are on Alert patterns ([PHONE_EVENTS]). The last
+ * does, what the watch itself reports. Calls and other notifications are on Alerts ([PHONE_EVENTS]). The last
  * event ("MS alert") is left out: what it stands for is not known, and a row nobody can explain is no setting.
  */
 internal val EVENT_GROUPS: List<Pair<Int, List<Int>>> = listOf(

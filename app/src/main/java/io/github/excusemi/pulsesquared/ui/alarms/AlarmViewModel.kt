@@ -175,18 +175,21 @@ class AlarmViewModel @Inject constructor(
         // Several watches: the opened watch is away: its own kept alarms show (or none), never the connected watch's.
         if (!io.github.excusemi.pulsesquared.session.ScreenWatch.linkIsShown()) { _loading.value = false; return@launch }
         _loading.value = true
-        try {
+        val address = io.github.excusemi.pulsesquared.session.ScreenWatch.address()
+        val keptBack = try {
             // On the watch's way back the read waits for its setup of the link, never goes in front of it; given up (no
             // page on screen, the wait ran out, the watch gone): it reads once the watch is ready and a page shows.
             if (!reads.ready(::refresh)) return@launch
             fetchAndApplyAlarms()
         } finally { _loading.value = false }
+        if (keptBack) reads.whenFree(address, retry = ::refresh)
     }
 
     /** Reads the alarms again (the refresh of the screen). */
     fun refresh() { if (!_loading.value) loadAlarms() }
 
-    private suspend fun fetchAndApplyAlarms() {
+    /** True when the busy watch kept the read back: the alarms shown stay, and it is read once the watch is free. */
+    private suspend fun fetchAndApplyAlarms(): Boolean {
         // The watch the screen shows, taken before the read: a failed read ends that watch's session, not a later focus.
         val watch = sessionManager.connectedAddress()
         // Its kept alarms are stored under the watch shown when the read started.
@@ -221,9 +224,12 @@ class AlarmViewModel @Inject constructor(
         }.onFailure {
             // The page was left during the read: a cancelled read is no error of the watch (it ended the link).
             if (it is kotlinx.coroutines.CancellationException) throw it
+            // Never asked, as the watch is busy: its session and its link are fine.
+            if (it is io.github.excusemi.pulsesquared.ui.watchhealth.ReadKeptBack) return true
             // A read of an opened watch that is away is no error of a session: its kept values stay.
             if (it !is io.github.excusemi.pulsesquared.session.ScreenWatch.NotShown) sessionManager.onError(address = watch, error = it)
         }
+        return false
     }
 
     private fun updateAlarm(index: Int, transform: (Alarm) -> Alarm) {

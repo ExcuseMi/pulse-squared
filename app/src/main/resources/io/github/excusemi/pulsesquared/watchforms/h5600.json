@@ -14,7 +14,7 @@
   ],
   "band": { "width": 0.55 },
   "colors": {
-    "case": "#3B332E", "bezel": "#B59E80", "band": "#7A6250", "dial": "#D3D0C4", "accent": "#B9A3F0",
-    "button": "#9B968F", "digits": "#26231F", "outline": "#4A3D33"
+    "case": "#3B332E", "bezel": "#B59E80", "band": "#7A6250", "dial": "#17181A", "accent": "#B9A3F0",
+    "button": "#9B968F", "digits": "#E3E4E0", "outline": "#4A3D33"
   }
 }

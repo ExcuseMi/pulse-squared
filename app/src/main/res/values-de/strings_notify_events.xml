@@ -37,10 +37,10 @@
  <string name="notify_how_calls">Anrufe</string>
  <string name="notify_how_notifications">Benachrichtigungen</string>
  <string name="notify_how_alerts_off">Die Hinweise der Uhr sind unter „Ton und Vibration der Uhr“ ausgeschaltet. Schalte sie dort ein, um diese Einstellungen zu ändern. Deine Auswahl bleibt gespeichert.</string>
- <string name="notify_how_note">Das Muster legt fest, wie oft das Signal erfolgt. Hier wählst du Piepton, Vibration oder beides.</string>
+ <string name="notify_how_note">Klingeln wie ein Anruf richtet sich nach „Anrufe“, Vibrieren nach „Benachrichtigungen“: Piepton, Vibration oder beides.</string>
  <string name="silent_mode_help">Der Lautlosmodus der Uhr (D drei Sekunden gedrückt halten, bis ein Symbol erscheint) hat Vorrang: Benachrichtigungen lösen nur Vibration aus und das Licht bleibt aus. Die App kann diesen Modus nicht erkennen.</string>
  <string name="silent_mode_app">Der eigene Lautlosmodus der App nach Zeitplan: nur Vibration bei „Nicht stören“ oder über die Routine „Uhrton“.</string>
  <string name="silent_mode_no_vibration">Piepton und Vibration für Anrufe und Benachrichtigungen sind ausgeschaltet: Die Uhr leuchtet nur auf. Im Lautlosmodus der Uhr geschieht auch das nicht.</string>
  <string name="silent_mode_test">Kein Piepton oder Licht? Prüfe, ob das Lautlosmodus-Symbol auf der Uhr angezeigt wird.</string>
- <string name="notify_how_note_sound">Das Muster legt fest, wie oft das Signal erfolgt. Hier legst du fest, ob die Uhr piept.</string>
+ <string name="notify_how_note_sound">Klingeln wie ein Anruf richtet sich nach „Anrufe“, Vibrieren nach „Benachrichtigungen“: ob die Uhr piept.</string>
 </resources>

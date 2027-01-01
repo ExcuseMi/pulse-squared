@@ -4,7 +4,8 @@ import com.google.gson.JsonObject
 
 /**
  * One colour variant of a family ([FamilyProfile.variants]): the model code on the case back ("GBX-H5600-1"), its
- * colour name (English, and Dutch in [nameNl]), the colours the drawing is made from and an optional edition or region
+ * colour name (English, and Dutch in [nameNl]), the colours the drawing is made from (accent: the bezel's lettering; a
+ * dark dial is an inverted display, drawn with light digits) and an optional edition or region
  * tag. Data only: no pictures. Capabilities stay the family's.
  */
 data class WatchVariant(val code: String, val name: String, val colors: VariantColors, val edition: String? = null, val nameNl: String? = null) {
@@ -17,8 +18,13 @@ data class VariantColors(
     val case: String, val bezel: String, val band: String, val dial: String, val accent: String,
     /** The bezel is metal (`"bezel_finish": "metal"` on the variant): the drawing shows it brushed. */
     val metalBezel: Boolean = false,
+    /** The thin line round the display (`"frame"` in the colours) where it is not the [accent] colour; blank: the accent. */
+    val frame: String = "",
+    /** The line round the display has round bends (`"frame_bends": "round"` on the variant), as on the DW-H5600MB-1A4. */
+    val roundFrame: Boolean = false,
 ) {
     fun all(): Map<String, String> = linkedMapOf("case" to case, "bezel" to bezel, "band" to band, "dial" to dial, "accent" to accent)
+        .also { if (frame.isNotEmpty()) it["frame"] = frame }
 }
 
 /** Parsing and checking the `variants` of a family in the watch definitions. */
@@ -31,7 +37,7 @@ object WatchVariants {
             code = code,
             name = str("name").orEmpty(),
             colors = VariantColors(str("case", c).orEmpty(), str("bezel", c).orEmpty(), str("band", c).orEmpty(), str("dial", c).orEmpty(), str("accent", c).orEmpty(),
-                metalBezel = str("bezel_finish") == "metal"),
+                metalBezel = str("bezel_finish") == "metal", frame = str("frame", c).orEmpty(), roundFrame = str("frame_bends") == "round"),
             edition = str("edition")?.takeIf { it.isNotBlank() },
             nameNl = str("name_nl")?.takeIf { it.isNotBlank() },
         )

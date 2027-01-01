@@ -67,8 +67,9 @@ object SetupImport {
 
     /** [text] (a file's JSON or a link) read against the app as it is now. */
     fun read(context: Context, text: String): SetupRead {
-        val json = if (SetupLink.isLink(text)) SetupLink.decode(text) ?: return SetupRead.Rejected(RejectWhy.NOT_JSON) else text
-        return SetupFormat.read(json, state(context))
+        val link = SetupLink.isLink(text)
+        val json = if (link) SetupLink.decode(text) ?: return SetupRead.Rejected(RejectWhy.NOT_JSON) else text
+        return SetupFormat.read(json, state(context), link)
     }
 
     /** The app as it is now, the watch parts for [watch] (default: the watch the screens show). */
@@ -108,6 +109,8 @@ object SetupImport {
         val c = context.applicationContext
         val u = applier(c).apply(plan, selected)
         if (log) AppLog.log(LogSource.App, "Import: ${u.done.size} of ${plan.changes.size} changes applied (" + words(u.done) + "), ${plan.skipped.size} parts left out")
+        // A file of an older version: its alerts were rewritten as they were kept.
+        runCatching { io.github.excusemi.pulsesquared.notifications.SavedAlerts.run(c) }.getOrNull()?.let { AppLog.log(LogSource.App, it) }
         settled(c, u)
         return u
     }
@@ -119,12 +122,12 @@ object SetupImport {
         settled(c, u)
     }
 
-    /** "2 places, 1 watch settings routine, the alert patterns": never a place's name. */
+    /** "2 places, 1 watch settings routine, the alerts": never a place's name. */
     private fun words(done: List<SetupChange>): String = listOfNotNull(
         done.count { it is SetupChange.PlaceChange }.takeIf { it > 0 }?.let { "$it places" },
         done.count { it is SetupChange.WatchSettings }.takeIf { it > 0 }?.let { "$it watch settings routines" },
         done.count { it is SetupChange.RoutineChange }.takeIf { it > 0 }?.let { "$it routines" },
-        "the alert patterns".takeIf { done.any { it is SetupChange.AlertPatterns } },
+        "the alerts".takeIf { done.any { it is SetupChange.AlertPatterns } },
     ).joinToString(", ").ifEmpty { "nothing" }
 
     /** What follows a change made on the pages: the geofences, the facts in use, the routines' checks. */

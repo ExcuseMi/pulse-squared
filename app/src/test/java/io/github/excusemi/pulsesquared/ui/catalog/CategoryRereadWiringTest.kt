@@ -20,7 +20,7 @@ class CategoryRereadWiringTest {
             val n = getsOne.findAll(text).count()
             if (n == 0) null else Triple(f.name, n, tells.findAll(text).count())
         }.toList()
-        assertEquals("the callers known at the review", 8, counts.sumOf { it.second })
+        assertEquals("the callers known", 9, counts.sumOf { it.second })
         val short = counts.filter { it.third < it.second }
         assertTrue("pages without WhileShown for their CategoryViewModel: $short", short.isEmpty())
     }

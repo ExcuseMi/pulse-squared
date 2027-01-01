@@ -205,6 +205,34 @@ class RoutineEngineTest {
         assertEquals("the new time is planned", listOf(t0 + 40 * min), e.state.occurrences(states = setOf(OccState.PENDING)).map { it.fireAt })
     }
 
+    /** Review 01-01 routines 1: a feed that lacks a moment for one publish (a start, a plugin off and on, a failed read). */
+    @Test fun aReminderThatRanDoesNotRunAgainWhenItsMomentComesBack() = runBlocking {
+        val (env, e) = engine(routine("r1", rain))
+        e.publish(rain.key, listOf(spell("a", t0 + 60 * min)))
+        env.now = t0 + 45 * min; e.wake()
+        assertEquals(1, env.sent.size)
+        e.publish(rain.key, emptyList())
+        env.now = t0 + 46 * min
+        e.publish(rain.key, listOf(spell("a", t0 + 60 * min)))
+        e.wake()
+        assertEquals("back at the same instant: it ran already", 1, env.sent.size)
+        assertEquals(1, e.state.runs("r1").count { it.end == RunEnd.FIRED })
+    }
+
+    /** One that had not run yet is planned again, and one that really moved reminds again. */
+    @Test fun aMomentThatComesBackUnrunOrMovedStillRuns() = runBlocking {
+        val (env, e) = engine(routine("r1", rain))
+        e.publish(rain.key, listOf(spell("a", t0 + 60 * min)))
+        e.publish(rain.key, emptyList())
+        e.publish(rain.key, listOf(spell("a", t0 + 60 * min)))
+        env.now = t0 + 45 * min; e.wake()
+        assertEquals("cancelled before it ran: it runs", 1, env.sent.size)
+        e.publish(rain.key, emptyList())
+        e.publish(rain.key, listOf(spell("a", t0 + 100 * min)))
+        env.now = t0 + 85 * min; e.wake()
+        assertEquals("moved: it reminds again", 2, env.sent.size)
+    }
+
     @Test fun movedOutOfTheFeedIsCancelledAndAFiredOneIsRetracted() = runBlocking {
         val (env, e) = engine(routine("r1", rain))
         e.publish(rain.key, listOf(spell("a", t0 + 60 * min), spell("b", t0 + 200 * min)))

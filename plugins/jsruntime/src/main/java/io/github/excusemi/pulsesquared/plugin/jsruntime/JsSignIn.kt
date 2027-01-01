@@ -131,7 +131,8 @@ class SignIns(private val timeoutMs: Long = JsSignIn.TIMEOUT_MS) {
 
     /**
      * An answer at [uri] (`pulsesquared://plugin-signin/<plugin id>?code=...&state=...`): the waiting sign-in of that
-     * plugin gets its query when the state is its own, else it fails (a stray or forged answer never passes).
+     * plugin gets its query when the state is its own; an answer with another state is left aside and the sign-in
+     * waits on (a stray or forged answer never passes, and does not end it either).
      */
     fun redirect(uri: String): Redirect {
         val u = runCatching { URI(uri) }.getOrNull() ?: return Redirect.NOT_OURS
@@ -139,10 +140,7 @@ class SignIns(private val timeoutMs: Long = JsSignIn.TIMEOUT_MS) {
         val plugin = u.path.orEmpty().trim('/')
         val p = synchronized(this) { pending?.takeIf { it.request.plugin == plugin } } ?: return Redirect.NONE_WAITING
         val params = JsSignIn.query(u.rawQuery).entries.take(JsSignIn.MAX_PARAMS).associate { it.key.take(100) to it.value.take(JsSignIn.MAX_VALUE) }
-        if (params["state"] != p.request.state) {
-            p.answer.complete(Served(false, "${JsSignIn.NAME}: the answer's state does not match, sign in again", p.request.describe() + ": state does not match"))
-            return Redirect.STATE_MISMATCH
-        }
+        if (params["state"] != p.request.state) return Redirect.STATE_MISMATCH
         val what = params["error"]?.let { "error ${it.take(60)}" } ?: if ("code" in params) "code received" else "answered"
         p.answer.complete(Served(true, JsSignIn.payload(params), p.request.describe() + ": $what"))
         return Redirect.DELIVERED

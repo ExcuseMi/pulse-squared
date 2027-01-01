@@ -389,7 +389,7 @@ private fun DaysRow(days: Set<DayOfWeek>, onChange: (Set<DayOfWeek>) -> Unit) {
     if (choose) {
         val locale = LocalConfiguration.current.locales[0]
         FlowRow(Modifier.fillMaxWidth().padding(horizontal = Space.inner).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            io.github.excusemi.pulsesquared.i18n.WeekDays.of(io.github.excusemi.pulsesquared.i18n.WeekDays.firstDay).forEach { d ->
+            io.github.excusemi.pulsesquared.i18n.WeekDays.ALL.forEach { d ->
                 SwChip(d.getDisplayName(TextStyle.SHORT, locale).replace(".", ""), d in days) { onChange(if (d in days) days - d else days + d) }
             }
         }
@@ -492,9 +492,7 @@ fun OneOffList(ui: AlarmsUi, onChange: (List<OneOff>) -> Unit, modifier: Modifie
             SettingRowFrame(RowText(stringResource(R.string.wakeup_once_add)), onClick = {
                 // Today while a wake-up today is still to come (04:31, alarm at 08:00), else tomorrow.
                 val from = io.github.excusemi.pulsesquared.wakeup.OneOffDefault.date(ui.today, ui.next.values)
-                android.app.DatePickerDialog(context, { _, y, m, d -> adding = LocalDate.of(y, m + 1, d) }, from.year, from.monthValue - 1, from.dayOfMonth).apply {
-                    datePicker.minDate = ui.today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                }.show()
+                io.github.excusemi.pulsesquared.ui.design.datePickerDialog(context, from, min = ui.today) { adding = it }.show()
             }) { RowValue("+", action = true) }
         }), note = stringResource(R.string.wakealarm_oneoffs_note))
         adding?.let { d ->

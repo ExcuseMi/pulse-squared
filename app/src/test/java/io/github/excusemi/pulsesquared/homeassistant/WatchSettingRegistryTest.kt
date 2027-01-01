@@ -107,6 +107,46 @@ class WatchSettingRegistryTest {
         assertNotNull(quiet.change(f, "always"))
     }
 
+    /** The pop-up size: one bit at the end of the answer, written with the quiet times' command, nothing else touched. */
+    @Test fun thePopUpSizeIsReadAndWrittenAsOneBit() {
+        val s = WatchSettingRegistry.find("notification_popup_size")!!
+        val before = samples.getValue(0x3D)
+        assertEquals("simple", s.read(before))
+        val full = s.change(before, "full")!!
+        assertEquals(0x32.toByte(), full[1])
+        assertEquals(0x01.toByte(), full[17])
+        for (i in 2..16) assertEquals("byte $i", before[i], full[i])
+        assertEquals("full", s.read(full))
+        // The value the watch has: the frame as read, so nothing is written.
+        assertArrayEquals(before, s.change(before, "simple"))
+        assertTrue(refused("notification_popup_size", "medium").contains("simple, full"))
+        // An answer that ends before the byte: no value, no write.
+        assertNull(s.read(before.copyOf(17)))
+        assertNull(s.change(before.copyOf(17), "full"))
+    }
+
+    /** Highest heart rate up to 220, VO2max up to 95, the timer up to the full hour; a higher value on the watch is read as it is. */
+    @Test fun theLimitsOfHeartRateFitnessAndTimer() {
+        val hr = WatchSettingRegistry.find("max_heart_rate")!!
+        val vo2 = WatchSettingRegistry.find("vo2max")!!
+        val timer = WatchSettingRegistry.find("countdown_timer")!!
+        assertTrue(WatchSettingRegistry.check(hr, 220) is SettingCheck.Ok)
+        assertTrue(refused("max_heart_rate", 221).contains("220"))
+        assertTrue(WatchSettingRegistry.check(vo2, 95) is SettingCheck.Ok)
+        assertTrue(refused("vo2max", 96).contains("95"))
+        assertTrue(WatchSettingRegistry.check(timer, 3600) is SettingCheck.Ok)
+        assertTrue(refused("countdown_timer", 3601).contains("3600"))
+        assertArrayEquals(frame(0x18, 1, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0), timer.change(samples.getValue(0x18), 3600))
+        // Stored before the limit: shown as the watch has it; another setting's write leaves the byte alone.
+        val high = frame(0x4F, 3, 23, 15, 6, 45, 1, 228, 60, 97, 0x77)
+        assertEquals(228, hr.read(high))
+        assertEquals(97, vo2.read(high))
+        assertNull(hr.change(high, 228))
+        val other = WatchSettingRegistry.find("resting_heart_rate")!!.change(high, 55)!!
+        assertEquals(228.toByte(), other[7])
+        assertEquals(97.toByte(), other[9])
+    }
+
     @Test fun theRegistryReadsOnlyCodesTheSyncReads() {
         assertTrue(RawSettings.DECODED_CODES.containsAll(WatchSettingRegistry.CODES))
     }

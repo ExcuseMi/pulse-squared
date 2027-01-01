@@ -138,7 +138,7 @@ object WorkoutScreens {
     /** Reads [activity]'s screen list and items from the watch on its own link, keeps them ([Kept]) and logs them; null when nothing was read. */
     suspend fun read(context: Context, access: WatchSettingsAccess, activity: Int): Screens? {
         val key = watchKey()
-        val read = context.appEntry().repository().onWatch(address()) { readNow(access, activity) }
+        val read = context.appEntry().repository().onWatchForPage(address()) { readNow(access, activity) }
         if (read == null) {
             log("Workout screens: ${name(activity)}: not read (no answer) [$key]")
             return null
@@ -185,7 +185,7 @@ object WorkoutScreens {
             return WriteOutcome.Waiting
         }
         log("Workout screens: ${name(activity)}: writing ${describe(wanted)} [$key]")
-        val r = context.appEntry().repository().onWatch(address()) { write(access, activity, wanted) }
+        val r = context.appEntry().repository().onWatchForPage(address()) { write(access, activity, wanted) }
             ?: SettingWriteResult.Failed(SettingReasons.NO_ANSWER_UNCHANGED)
         val out = CatalogStore.outcome(r)
         val said = when (r) {

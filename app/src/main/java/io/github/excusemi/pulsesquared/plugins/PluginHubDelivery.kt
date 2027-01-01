@@ -46,17 +46,22 @@ internal suspend fun PluginHub.sendNotification(watch: WatchId, n: WatchNotifica
     )
 }
 
+/** A buzz as the watch gets it: a call alert, [title] on its first line (all the watch's list shows) and [text] on its second. */
+internal fun buzzNote(context: android.content.Context, id: Int, title: String, text: String): org.avmedia.gshockapi.AppNotification =
+    io.github.excusemi.pulsesquared.notifications.Glance.own(org.avmedia.gshockapi.NotificationType.PHONE_CALL, title, text,
+        context.getString(io.github.excusemi.pulsesquared.R.string.app_name)).copy(id = id)
+
 /**
  * A wake-up buzz on [address]: a call alert with the fixed [id], sent straight and never kept for sending again,
- * so one wake-up is one entry on the watch however many buzzes it takes. True when it reached the watch. A watch
+ * under one id, so its delete marks them all read; the watch's list gets a line for each buzz (measured 12-31). True when it reached the watch. A watch
  * without vibration gives it as its own alert sound (a beep) ([alertWay]). Do Not Disturb is the caller's: the
  * routine's buzz step plays its pattern's Do Not Disturb pattern first, the wake-up alarm always buzzes.
  */
-internal suspend fun PluginHub.sendBuzz(address: String, id: Int, title: String, text: String, reason: String = PluginHub.WAKE_UP_BUZZ): Boolean {
-    val n = org.avmedia.gshockapi.AppNotification.create(
-        type = org.avmedia.gshockapi.NotificationType.PHONE_CALL,
-        timestamp = org.avmedia.gshockapi.NotificationIds.timestamp(java.time.LocalDateTime.now()),
-        app = context.getString(io.github.excusemi.pulsesquared.R.string.app_name), title = title, text = text,
+internal suspend fun PluginHub.sendBuzz(address: String, id: Int, title: String, text: String, reason: String = PluginHub.WAKE_UP_BUZZ, ringAs: String? = null): Boolean {
+    // [ringAs]: as an incoming call that rings (up to 20 s on a GBX-H5600), this in its app field: the first line of the watch's pop-up.
+    val n = if (ringAs == null) buzzNote(context, id, title, text) else org.avmedia.gshockapi.AppNotification.create(
+        type = org.avmedia.gshockapi.NotificationType.PHONE_CALL_URGENT,
+        timestamp = org.avmedia.gshockapi.NotificationIds.timestamp(java.time.LocalDateTime.now()), app = ringAs, title = title, text = text,
     ).copy(id = id)
     // The wake-up's entry shows as an alert screen that sets 0x28 b8 bit 04: OwnAlerts marks it as ours. Only the
     // wake-up buzz: its entry is always deleted when it ends ([io.github.excusemi.pulsesquared.wakeup.WatchWakeUpBuzz]).

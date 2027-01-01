@@ -344,10 +344,94 @@ class AppDataTransferTest {
         assertTrue(r.ids.isEmpty() && r.addresses.isEmpty())
     }
 
+    /** Review 01-01 data 1: a file whose watches are none of the watches here adds to the list, never takes its place. */
+    @Test fun anImportWithNoWatchOfThisPhoneKeepsTheWatchesHere() {
+        val mine = "11:22:33:44:55:66"
+        val here = Mem(linkedMapOf("DeviceAddresses" to mine, "DeviceName_$mine" to "CASIO DW-H5600"))
+        val from = Mem(linkedMapOf("DeviceAddresses" to "AA:BB:CC:DD:EE:FF", "DeviceName_AA:BB:CC:DD:EE:FF" to "CASIO GBX-H5600", "units_miles" to "true"))
+        AppDataTransfer.apply(readOk(export(from, emptyMap())), emptyMap(), here, now = 5L) { error("no history") }
+        assertEquals(listOf(mine, "AA:BB:CC:DD:EE:FF"), here.map.getValue("DeviceAddresses").split(","))
+        assertEquals("true", here.map["units_miles"])
+        // The same watch at the same address, in a file from before a second watch was paired here.
+        val two = Mem(linkedMapOf("DeviceAddresses" to "AA:BB:CC:DD:EE:FF,$mine"))
+        AppDataTransfer.apply(readOk(export(Mem(linkedMapOf("DeviceAddresses" to "AA:BB:CC:DD:EE:FF")), emptyMap())), emptyMap(), two, now = 5L) { error("no history") }
+        assertEquals(listOf("AA:BB:CC:DD:EE:FF", mine), two.map.getValue("DeviceAddresses").split(","))
+    }
+
+    /** Review 01-01 data 2: a merge of a file made earlier that day does not lower an hour's energy. */
+    @Test fun aMergeOfAnOlderFileDoesNotLowerAnHoursEnergy() {
+        val dao = db().dao()
+        dao.putHour(HourRow("2026-11-20", 9, steps = 800, kcal = 120))
+        dao.restore(io.github.excusemi.pulsesquared.history.HistorySnapshot(hours = listOf(HourRow("2026-11-20", 9, steps = 500, kcal = 80), HourRow("2026-11-20", 10, kcal = 60))), replace = false)
+        assertEquals(listOf(120, 60), dao.allHours().map { it.kcal })
+        dao.restore(io.github.excusemi.pulsesquared.history.HistorySnapshot(hours = listOf(HourRow("2026-11-20", 9, kcal = 80))), replace = true)
+        assertEquals("a replace takes the file's", listOf(80), dao.allHours().map { it.kcal })
+    }
+
+    /** A file no password opened brings other code for a plugin that is on here: the plugin is off and not approved after it. */
+    @Test fun anImportThatChangesAPluginsCodeLeavesItOffAndNotApproved() {
+        fun here() = Mem(linkedMapOf("plugin.jsruntime.ids" to "hello", "plugin.jsruntime.hello.files" to """{"manifest.json":"{}","index.js":"log('mine')"}""",
+            "plugin.jsruntime.hello.on" to "yes", "plugin.jsruntime.hello.approved" to "net read:HEALTH",
+            "plugin.jsruntime.github.repos" to """[{"repo":"example/mine","branch":"main","trusted":true}]"""))
+        val changed = here()
+        val file = Mem(linkedMapOf("plugin.jsruntime.ids" to "hello", "plugin.jsruntime.hello.files" to """{"manifest.json":"{}","index.js":"log('hi')"}""",
+            "plugin.jsruntime.hello.on" to "yes", "plugin.jsruntime.hello.approved" to "net",
+            "plugin.jsruntime.github.repos" to """[{"repo":"example/mine","branch":"main","trusted":true},{"repo":"example/other","branch":"main","trusted":true}]"""))
+        AppDataTransfer.apply(readOk(export(file, emptyMap())), emptyMap(), changed) { error("no history") }
+        assertTrue(changed.get("plugin.jsruntime.hello.files")!!.contains("log('hi')"))
+        assertNull(changed.get("plugin.jsruntime.hello.on"))
+        assertNull(changed.get("plugin.jsruntime.hello.approved"))
+        assertEquals("the backup's state waits aside for the runtime", "yes", changed.get("plugin.jsruntime.hello.restored_on"))
+        // A repository is trusted only where this phone trusted it.
+        val repos = com.google.gson.JsonParser.parseString(changed.get("plugin.jsruntime.github.repos")).asJsonArray.map { it.asJsonObject }
+        assertEquals(listOf("example/mine" to true, "example/other" to false), repos.map { it.get("repo").asString to it.get("trusted").asBoolean })
+        // The same code: the plugin goes on as it was.
+        val same = here()
+        AppDataTransfer.apply(readOk(export(here(), emptyMap())), emptyMap(), same) { error("no history") }
+        assertEquals("yes", same.get("plugin.jsruntime.hello.on"))
+        assertEquals("net read:HEALTH", same.get("plugin.jsruntime.hello.approved"))
+    }
+
+    /** A file no password opened that names another server: the token kept here for the old one goes, the same address keeps it. */
+    @Test fun anImportThatChangesAServersAddressDoesNotKeepItsToken() {
+        fun here() = Mem(linkedMapOf("plugin.home_assistant_mqtt.ha.url" to "http://homeassistant.local:8123", "plugin.home_assistant_mqtt.ha.token" to jwt,
+            "plugin.home_assistant_mqtt.broker.host" to "broker.local", "plugin.home_assistant_mqtt.broker.password" to "hunter2"))
+        val same = here()
+        AppDataTransfer.apply(readOk(export(here(), emptyMap())), emptyMap(), same) { error("no history") }
+        assertEquals(jwt, same.get("plugin.home_assistant_mqtt.ha.token"))
+        assertEquals("hunter2", same.get("plugin.home_assistant_mqtt.broker.password"))
+        val moved = here()
+        val file = Mem(linkedMapOf("plugin.home_assistant_mqtt.ha.url" to "https://other.example.org", "plugin.home_assistant_mqtt.broker.host" to "other.example.org"))
+        AppDataTransfer.apply(readOk(export(file, emptyMap())), emptyMap(), moved) { error("no history") }
+        assertEquals("https://other.example.org", moved.get("plugin.home_assistant_mqtt.ha.url"))
+        assertNull(moved.get("plugin.home_assistant_mqtt.ha.token"))
+        assertNull(moved.get("plugin.home_assistant_mqtt.broker.password"))
+    }
+
     @Test fun aNewerFormatIsRefused() {
         val bytes = zip("manifest.json" to """{"format":${AppDataArchive.FORMAT + 1},"app":"9.0","createdAt":1,"watches":[],"settings":0,"jsPlugins":0,"leftOut":[]}""",
             "settings.json" to """{"units_miles":"true"}""")
         assertEquals(ArchiveRead.Newer(AppDataArchive.FORMAT + 1), AppDataArchive.read(ByteArrayInputStream(bytes)))
+    }
+
+    /** A file with far more parts than the app ever writes is refused, not read into memory. */
+    @Test fun aFileWithTooManyPartsIsRefused() {
+        // A file as the app writes it, with parts added.
+        val own = java.util.zip.ZipInputStream(ByteArrayInputStream(export(Mem(linkedMapOf("units_miles" to "true")), emptyMap()))).use { z ->
+            generateSequence { z.nextEntry }.map { it.name to z.readBytes().toString(Charsets.UTF_8) }.toList()
+        }
+        fun file(n: Int) = zip(*(own + (1..n - own.size).map { "extra/$it.json" to "{}" }).toTypedArray())
+        assertTrue(AppDataArchive.read(ByteArrayInputStream(file(AppDataArchive.MAX_ENTRIES))) is ArchiveRead.Ok)
+        assertEquals(ArchiveRead.NotOurs, AppDataArchive.read(ByteArrayInputStream(file(AppDataArchive.MAX_ENTRIES + 1))))
+    }
+
+    /** A manifest written by hand, without the parts a newer app adds, reads as a file: it does not end the app. */
+    @Test fun aManifestWithoutTheLaterPartsStillReads() {
+        val bytes = zip("manifest.json" to """{"format":${AppDataArchive.FORMAT},"createdAt":1,"watches":[],"settings":1,"jsPlugins":0}""",
+            "settings.json" to """{"units_miles":"true"}""")
+        val content = readOk(bytes)
+        assertEquals("true", content.settings["units_miles"])
+        assertTrue(content.manifest.leftOut.isEmpty() && content.manifest.secretPrefs.isEmpty())
     }
 
     @Test fun anotherFileIsRefused() {

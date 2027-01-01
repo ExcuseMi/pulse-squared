@@ -95,6 +95,37 @@ class StatsScreenshotTest : ScreenshotTest() {
     @Test fun sleep() = snapBoth("stats_sleep") { Sleep(nights) }
     @Test @Config(qualifiers = "+nl") fun sleepDutch() = snap("stats_sleep_nl", false) { Sleep(nights) }
     @Test fun sleepLittleLight() = snap("stats_sleep_little", false) { Sleep(nights.take(3)) }
+    // Six nights, none in the week before: no change to show.
+    @Test fun sleepNoChangeLight() = snap("stats_sleep_no_change", false) { Sleep(nights.take(6)) }
+
+    /** The right edge of each row's value in the Sleep rhythm card: the second text of every row with two or more. */
+    private fun valueEdges(): List<Float> {
+        val inCard = androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("sleep-rhythm")) and androidx.compose.ui.test.hasText("", substring = true)
+        val nodes = composeRule.onAllNodes(inCard, useUnmergedTree = true).fetchSemanticsNodes()
+        // A row: the texts whose middles are within a few pixels of each other.
+        val rows = mutableListOf<MutableList<androidx.compose.ui.semantics.SemanticsNode>>()
+        for (n in nodes.sortedBy { it.boundsInRoot.center.y }) {
+            if (rows.isNotEmpty() && n.boundsInRoot.center.y - rows.last().last().boundsInRoot.center.y < 6f) rows.last() += n else rows += mutableListOf(n)
+        }
+        return rows.filter { it.size >= 2 }.map { row -> row.sortedBy { it.boundsInRoot.left }[1].boundsInRoot.right }
+    }
+
+    @Test fun theSleepRhythmValuesStandInOneColumnAtTheEdgeWithNoChangeToShow() {
+        composeRule.setContent { Sleep(nights.take(6)) }
+        val edges = valueEdges()
+        org.junit.Assert.assertEquals(6, edges.size)
+        org.junit.Assert.assertEquals(edges.toString(), 1, edges.map { kotlin.math.round(it) }.distinct().size)
+        val card = composeRule.onNode(androidx.compose.ui.test.hasTestTag("sleep-rhythm")).fetchSemanticsNode().boundsInRoot.right
+        org.junit.Assert.assertTrue("$edges in $card", card - edges.first() < 64f)
+    }
+
+    @Test fun theSleepRhythmValuesStandInOneColumnBesideAChange() {
+        composeRule.setContent { Sleep(nights) }
+        val edges = valueEdges()
+        org.junit.Assert.assertEquals(6, edges.size)
+        org.junit.Assert.assertEquals(edges.toString(), 1, edges.map { kotlin.math.round(it) }.distinct().size)
+    }
+
     private val demoWorkouts = DemoMonth.workouts.map { it.workout }
     @Test fun workoutsLightAndDark() = snapBoth("stats_workouts") { Workouts(demoWorkouts, DemoMonth.NOW_MS) }
     @Test @Config(qualifiers = "+nl") fun workoutsDutch() = snap("stats_workouts_nl", false) { Workouts(workouts) }

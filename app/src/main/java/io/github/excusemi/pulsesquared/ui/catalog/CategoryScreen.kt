@@ -169,7 +169,7 @@ private fun savingName(ui: CategoryUi): String? = ui.saver.saving.firstOrNull()?
 @Composable
 private fun nightHoursNote(): String? {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val spans = androidx.compose.runtime.remember { runCatching { io.github.excusemi.pulsesquared.utils.NightGuard.current() }.getOrDefault(emptyList()) }
+    val spans = androidx.compose.runtime.remember { runCatching { io.github.excusemi.pulsesquared.utils.NightGuard.watchWindow() }.getOrDefault(emptyList()) }
     if (spans.isEmpty()) return null
     return stringResource(R.string.night_note_hours, io.github.excusemi.pulsesquared.i18n.NightWindowText.of(context, spans, io.github.excusemi.pulsesquared.i18n.hour24()))
 }
@@ -177,6 +177,7 @@ private fun nightHoursNote(): String? {
 /** The settings of the category this watch shows (on the page, capabilities and visibility rules), in catalog order. */
 fun shownSettings(ui: CategoryUi): List<CatalogSetting> =
     ui.category.settings.filter { it.onPage && Present.of(it, ui.context, SettingsCatalog.globalRules(it)).visible }
+        .filter { it.id !in SettingsCatalog.NEEDS_VALUE || ui.saver.shown[it.id] != null }
 
 /** One catalog setting as the row of its control. */
 @Composable

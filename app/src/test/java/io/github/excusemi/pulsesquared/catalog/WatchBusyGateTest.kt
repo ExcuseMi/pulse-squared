@@ -4,6 +4,7 @@ import io.github.excusemi.pulsesquared.watch.KeyValueStore
 import io.github.excusemi.pulsesquared.watch.WatchStore
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -522,5 +523,112 @@ class WatchBusyGateTest {
         assertFalse(gate.heldAt("AA:01"))
         val src = File("src/main/java/io/github/excusemi/pulsesquared/catalog/WatchBusyGateRuntime.kt").readText()
         assertTrue("the end of a hold reaches the library's setup", "WatchQuiet.holdEnded(address)" in src)
+    }
+
+    /** The times (s after the bit came) at which a 0x28 is read while it stays set, over [forMs]. */
+    private fun checkTimes(forMs: Long): List<Long> {
+        val from = now
+        val out = mutableListOf<Long>()
+        while (now - from < forMs) { now += 1_000; if (gate.dueChecks(now).isNotEmpty()) out += (now - from) / 1_000 }
+        return out
+    }
+
+    /** 2027-01-01 12:17: the bit came 26 s after a message of ours and was looked at again only after 2 min. */
+    @Test fun afterOurMessageTheBitIsLookedAtSoonerThenAtTheNormalGaps() {
+        gate.afterMessage = { _, _ -> true }
+        gate.onCondition(a, "AA:01", frame(0x04))
+        gate.held(a, WatchBusyGate.LIFELOG)
+        assertEquals(listOf(5L, 15L, 35L, 75L, 75L + 120, 75L + 120 + 300), checkTimes(600_000))
+    }
+
+    @Test fun afterOurMessageWithNothingWaitingTheGapsAreTheNormalOnes() {
+        gate.afterMessage = { _, _ -> true }
+        gate.onCondition(a, "AA:01", frame(0x04))
+        assertEquals(listOf(120L, 420L), checkTimes(600_000))
+    }
+
+    @Test fun theAppsOwnWaitingWorkAloneIsNoReason() {
+        gate.onCondition(a, "AA:01", frame(0x04))
+        gate.held(a, WatchBusyGate.LIFELOG)
+        gate.held(a, "watch_face")
+        assertEquals(listOf(120L, 420L), checkTimes(600_000))
+    }
+
+    @Test fun aPersonsChangeBeginsTheSoonerChecksOncePerHold() = runTest {
+        val q = queue()
+        gate.personWaits = q::personWaits
+        gate.onCondition(a, "AA:01", frame(0x04))
+        assertTrue("a routine's change is no reason", q.holdFor(a, face, "time_only"))
+        assertEquals(emptyList<Long>(), checkTimes(60_000))
+        assertEquals(WriteOutcome.Waiting, q.change(light, true, was = false))
+        assertEquals(listOf(5L, 15L, 35L, 75L), checkTimes(100_000))
+        assertEquals(WriteOutcome.Waiting, q.change(light, false, was = false))
+        assertEquals("a second tap in the same hold begins no second row", emptyList<Long>(), checkTimes(60_000))
+        gate.onCondition(a, "AA:01", frame(0x00))
+        q.clearFor(a, "auto_light")
+        q.clearFor(a, "watch_face")
+        gate.onCondition(a, "AA:01", frame(0x04))
+        assertEquals(WriteOutcome.Waiting, q.change(light, true, was = false))
+        assertEquals("a new hold has its own", listOf(5L, 15L, 35L, 75L), checkTimes(100_000))
+    }
+
+    /** A change that waited before the bit came (a write the watch did not take) is a reason at once. */
+    @Test fun aPersonsChangeThatWaitsAlreadyBeginsThemToo() {
+        gate.personWaits = { it == a }
+        gate.onCondition(a, "AA:01", frame(0x04))
+        gate.onCondition(b, "BB:02", frame(0x04))
+        now += 5_000
+        assertEquals("only that watch", listOf(a to "AA:01"), gate.dueChecks(now))
+    }
+
+    @Test fun aCancelledChangeEndsTheSoonerChecks() = runTest {
+        val q = queue()
+        gate.personWaits = q::personWaits
+        gate.onCondition(a, "AA:01", frame(0x04))
+        q.change(light, true, was = false)
+        q.cancel("auto_light")
+        assertEquals("the normal gap from then on", listOf(125L), checkTimes(200_000))
+    }
+
+    /** The timer of the sooner checks: each at its time, no more after a clear 0x28, none while the link is away. */
+    @Test fun theSoonerChecksRunUntilTheWatchIsFreeOrAway() = runTest {
+        gate.personWaits = { true }
+        val at = mutableListOf<Long>()
+        suspend fun run(linked: () -> Boolean, freeAfter: Int) {
+            at.clear()
+            val from = testScheduler.currentTime
+            now = from
+            gate.onCondition(a, "AA:01", frame(0x04))
+            val tick = backgroundScope.launch { while (true) { now = testScheduler.currentTime; kotlinx.coroutines.delay(1) } }
+            WatchBusyGateRuntime.soonChecks(gate, a, linked) { _, address ->
+                at += (testScheduler.currentTime - from + 500) / 1_000
+                now = testScheduler.currentTime
+                if (at.size == freeAfter) gate.onCondition(a, address, frame(0x00))
+            }
+            tick.cancel()
+        }
+        run({ true }, freeAfter = 2)
+        assertEquals(listOf(5L, 15L), at)
+        assertFalse(gate.holds(a))
+        run({ false }, freeAfter = 1)
+        assertEquals("away: nothing is read", emptyList<Long>(), at)
+        // Its next link reads the 0x28 itself and begins the rest again.
+        val begun = mutableListOf<String>()
+        gate.onSoon = { w, _ -> begun += w }
+        gate.onLink(a)
+        assertEquals(listOf(a), begun)
+        assertEquals(5_000L, gate.soonInMs(a))
+    }
+
+    @Test fun aMessageOfOursCountsAMinuteAndHidesNothing() {
+        val alerts = OwnAlerts { now }
+        assertFalse(alerts.messagedLately("AA:01"))
+        alerts.messaged("aa:01")
+        now += 60_000
+        assertTrue(alerts.messagedLately("AA:01"))
+        assertFalse("another watch", alerts.messagedLately("BB:02"))
+        assertEquals("the bit still holds", null, alerts.showing("AA:01"))
+        now += 1
+        assertFalse(alerts.messagedLately("AA:01"))
     }
 }

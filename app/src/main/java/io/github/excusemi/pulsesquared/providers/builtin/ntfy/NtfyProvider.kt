@@ -60,9 +60,20 @@ class NtfyProvider(
 ) {
     private val lock = Any()
 
-    /** One poll of every subscription (NtfyRunner, from the 15-minute work). */
-    fun pollAll() {
-        for (sub in store.subscriptions()) pollOne(sub)
+    /** One poll of every subscription that [wanted] (NtfyRunner, from the 15-minute work). */
+    fun pollAll(wanted: (NtfySubscription) -> Boolean = { true }) {
+        for (sub in store.subscriptions()) if (wanted(sub)) pollOne(sub)
+    }
+
+    /**
+     * Notes whether something waits for [sub]'s messages ([wants]) and returns it. Left alone it is marked idle; wanted
+     * again, it goes on from [nowSec]: what came in between is not handed on (nobody waited for it).
+     */
+    fun wanted(sub: NtfySubscription, wants: Boolean, nowSec: Long): Boolean = synchronized(lock) {
+        val s = store.state(sub.id)
+        if (!wants && !s.idle) store.saveState(sub.id, s.copy(idle = true))
+        if (wants && s.idle) store.saveState(sub.id, s.copy(idle = false, lastId = null, lastTimeSec = maxOf(s.lastTimeSec ?: 0, nowSec)))
+        wants
     }
 
     fun pollOne(sub: NtfySubscription): NtfyOutcome {

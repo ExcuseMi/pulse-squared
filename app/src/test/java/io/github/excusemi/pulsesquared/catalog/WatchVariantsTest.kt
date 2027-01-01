@@ -26,7 +26,7 @@ class WatchVariantsTest {
         val bad = builtIn
             .replace("\"code\": \"GBX-H5600-2\"", "\"code\": \"GBX-H5600-1\"")
             .replace("\"code\": \"DW-H5600-7\"", "\"code\": \"GW-B5600-7\"")
-            .replace("\"#7FA7D9\"", "\"blue\"")
+            .replace("\"#F4F7FA\"", "\"blue\"")
             .replace("\"name\": \"White\"", "\"name\": \"\"")
         val p = FamilyProfiles.problems(FamilyProfiles.parse(bad))
         assertTrue(p.toString(), p.any { "variant GBX-H5600-1: listed twice" in it })

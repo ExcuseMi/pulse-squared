@@ -38,9 +38,6 @@ class DateTextTest {
     }
 
     @Test fun theWeekStartsOnItsFirstDay() {
-        assertEquals(DayOfWeek.entries, WeekDays.of(DayOfWeek.MONDAY))
-        assertEquals(listOf(DayOfWeek.SUNDAY) + DayOfWeek.entries.take(6), WeekDays.of(DayOfWeek.SUNDAY))
-        assertEquals(DayOfWeek.SATURDAY, WeekDays.of(DayOfWeek.SATURDAY).first())
         assertEquals(LocalDate.of(2026, 11, 30), WeekDays.startOf(day, DayOfWeek.MONDAY))
         assertEquals(LocalDate.of(2026, 11, 29), WeekDays.startOf(day, DayOfWeek.SUNDAY))
         assertEquals(day, WeekDays.startOf(day, DayOfWeek.SATURDAY))

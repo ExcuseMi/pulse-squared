@@ -134,7 +134,7 @@
         <item quantity="one">The level went up on %1$d of these days.</item>
         <item quantity="other">The level went up on %1$d of these days.</item>
     </plurals>
-    <string name="battery_summary_use">Average use</string>
+    <string name="battery_summary_use">Average drain</string>
     <string name="battery_summary_with_hr">With heart rate always on</string>
     <string name="battery_summary_without_hr">With heart rate not always on</string>
     <string name="battery_summary_per_day">about %1$d per day</string>
@@ -158,7 +158,8 @@
         <item quantity="one">Measured over %1$s on %2$d day.</item>
         <item quantity="other">Measured over %1$s on %2$d days.</item>
     </plurals>
-    <string name="battery_summary_note">The watch gives its level in big steps, so this is a rough average. Charging and the first step down after it are not counted.</string>
+    <string name="battery_summary_use_about">How much of a full battery your watch uses in a day. Charging is not counted.</string>
+    <string name="battery_summary_note">The watch gives its level in big steps, so this is a rough average. The first step down after a charge is left out: the app does not know how full the watch was.</string>
     <string name="battery_summary_none">No average: too few full steps down were measured.</string>
     <plurals name="battery_share_measured">
         <item quantity="one">%1$d day measured</item>

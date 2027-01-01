@@ -28,4 +28,11 @@ class RemoteBuzzTest {
     @Test fun buzzIsACommandKind() {
         assertTrue("buzz" in RemoteGate.KINDS)
     }
+
+    /** The watch's list shows the start of the first line only: the test's name, never the app's. */
+    @Test fun aBuzzStartsWithItsOwnName() {
+        val n = RemoteBuzz.message(0, parse("{}").getOrThrow(), 7, "20261231T215000")
+        assertEquals(listOf("Buzz test", "1/3 new", ""), listOf(n.app, n.title, n.text))
+        assertEquals(7, n.id)
+    }
 }

@@ -16,6 +16,7 @@
     <string name="si_line_sets">Sets %1$s</string>
     <string name="si_on">On</string>
     <string name="si_starts_off">Starts off</string>
+    <string name="si_sends_out">Sends something to outside the phone</string>
     <string name="si_off">Off</string>
     <string name="si_skipped">Skipped</string>
     <string name="si_part_place">Place %1$d</string>

@@ -41,6 +41,8 @@ class HistoryBatch(
     val nights: List<NightRow>,
     val hrSlots: List<HrSlotRow> = emptyList(),
     val spo2: List<Spo2Row> = emptyList(),
+    /** Still or moving per minute (section 0x56), laid over each day's stored minutes ([DayMinutes]). */
+    val minutes: List<DayMinutes.Code> = emptyList(),
 )
 
 /** The heart rate slots stored in one hour of a day. */
@@ -64,6 +66,11 @@ abstract class HistoryDao {
         batch.nights.forEach { putNight(it.over(night(it.date))) }
         // A heart rate slot is a reading of its own: the newest read of the same slot replaces it, other slots stay.
         if (batch.hrSlots.isNotEmpty()) putHrSlots(batch.hrSlots)
+        // The minutes of a day are one row: the read's minutes laid over the stored ones; the last [DayMinutes.KEEP_DAYS] days stay.
+        if (batch.minutes.isNotEmpty()) {
+            batch.minutes.groupBy { it.date }.forEach { (date, fresh) -> putMinuteDay(MinuteDayRow(date, DayMinutes.lay(minuteDay(date)?.runs, fresh))) }
+            DayMinutes.keepFrom(batch.minutes.maxOf { it.date })?.let(::dropMinuteDaysBefore)
+        }
         // A blood oxygen reading is kept with its own time: the same reading read again is the same row. One stored while
         // its time was kept as UTC (as the watch sends it) is the same reading too: that row goes, the one in the phone's
         // clock stays.
@@ -156,6 +163,12 @@ abstract class HistoryDao {
     @Query("SELECT * FROM workout_sample ORDER BY startMs, sport, idx") abstract fun allSamples(): List<WorkoutSampleRow>
     @Query("SELECT * FROM hr_slot ORDER BY date, minute") abstract fun allHrSlots(): List<HrSlotRow>
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE) abstract fun putMinuteDay(row: MinuteDayRow)
+    @Query("SELECT * FROM minute_day WHERE date = :date") abstract fun minuteDay(date: String): MinuteDayRow?
+    @Query("SELECT * FROM minute_day ORDER BY date") abstract fun allMinuteDays(): List<MinuteDayRow>
+    @Query("DELETE FROM minute_day WHERE date < :date") abstract fun dropMinuteDaysBefore(date: String)
+    @Query("DELETE FROM minute_day") abstract fun clearMinuteDays()
+
     @Query("DELETE FROM day") abstract fun clearDays()
     @Query("DELETE FROM hour") abstract fun clearHours()
     @Query("DELETE FROM night") abstract fun clearNights()
@@ -168,20 +181,23 @@ abstract class HistoryDao {
     /** Every row ([HistorySnapshot]); blocking. */
     @Transaction
     open fun snapshot(): HistorySnapshot =
-        HistorySnapshot(allDays(), allHours(), allNights(), allHrSlots(), allSpo2(), allWorkouts(), allLaps(), allSamples(), allRoutePoints())
+        HistorySnapshot(allDays(), allHours(), allNights(), allHrSlots(), allSpo2(), allWorkouts(), allLaps(), allSamples(), allRoutePoints(), allMinuteDays())
 
     /**
      * [s] into this history in one transaction. [replace]: every row before goes first. Else merged as a new read
-     * would be: a day, hour or night laid over the stored one, a workout read again replaces itself.
+     * would be: a day, hour or night laid over the stored one, a workout read again replaces itself. An hour's energy
+     * only grows: a file from earlier that day does not lower the stored one.
      */
     @Transaction
     open fun restore(s: HistorySnapshot, replace: Boolean) {
         if (replace) {
-            clearDays(); clearHours(); clearNights(); clearHrSlots(); clearSpo2(); clearWorkouts(); clearAllLaps(); clearAllSamples(); clearAllRoutePoints()
+            clearDays(); clearHours(); clearNights(); clearHrSlots(); clearSpo2(); clearWorkouts(); clearAllLaps(); clearAllSamples(); clearAllRoutePoints(); clearMinuteDays()
         }
-        upsert(HistoryBatch(s.days, s.hours, s.nights, s.hrSlots, s.spo2))
+        val hours = if (replace) s.hours else s.hours.map { h -> hourRow(h.date, h.hour)?.kcal?.let { k -> h.copy(kcal = maxOf(k, h.kcal ?: k)) } ?: h }
+        upsert(HistoryBatch(s.days, hours, s.nights, s.hrSlots, s.spo2))
         s.workoutBatches().forEach { upsert(it) }
         if (s.routePoints.isNotEmpty()) putRoutePoints(s.routePoints)
+        s.minuteDays.forEach { putMinuteDay(MinuteDayRow(it.date, DayMinutes.merge(minuteDay(it.date)?.runs, it.runs))) }
     }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract fun putRoutePoints(rows: List<RoutePointRow>)
@@ -228,9 +244,9 @@ abstract class HistoryDao {
 @Database(
     entities = [
         DayRow::class, HourRow::class, NightRow::class, WorkoutRow::class, WorkoutLapRow::class, WorkoutSampleRow::class, HrSlotRow::class,
-        Spo2Row::class, RoutePointRow::class,
+        Spo2Row::class, RoutePointRow::class, MinuteDayRow::class,
     ],
-    version = 15, exportSchema = false,
+    version = 16, exportSchema = false,
 )
 abstract class HistoryDb : RoomDatabase() {
     abstract fun dao(): HistoryDao
@@ -366,6 +382,13 @@ abstract class HistoryDb : RoomDatabase() {
             }
         }
 
+        /** Version 16 adds still or moving per minute of a day (section 0x56); everything else is left as it is. */
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `minute_day` (`date` TEXT NOT NULL, `runs` TEXT NOT NULL, PRIMARY KEY(`date`))")
+            }
+        }
+
         /** What [MIGRATION_6_7] does, for a given zone. */
         fun nightsToLocal(db: SupportSQLiteDatabase, zone: java.time.ZoneId) {
             val rows = mutableListOf<NightRow>()
@@ -379,7 +402,7 @@ abstract class HistoryDb : RoomDatabase() {
         }
 
         /** Every migration, oldest first: the app and the tests open the file with the same list. */
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
 
         private val instances = java.util.concurrent.ConcurrentHashMap<String, HistoryDb>()
 
@@ -490,7 +513,7 @@ abstract class HistoryDb : RoomDatabase() {
         fun merge(from: HistoryDao, to: HistoryDao): Int {
             val s = from.snapshot()
             to.restore(s, replace = false)
-            return s.days.size + s.hours.size + s.nights.size + s.hrSlots.size + s.spo2.size + s.workouts.size + s.laps.size + s.samples.size + s.routePoints.size
+            return s.days.size + s.hours.size + s.nights.size + s.hrSlots.size + s.spo2.size + s.workouts.size + s.laps.size + s.samples.size + s.routePoints.size + s.minuteDays.size
         }
 
         private const val FILE = "history.db"

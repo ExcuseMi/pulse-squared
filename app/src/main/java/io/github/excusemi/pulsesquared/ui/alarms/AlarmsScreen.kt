@@ -467,7 +467,7 @@ internal fun daysText(days: Set<DayOfWeek>): String = when (days) {
     emptySet<DayOfWeek>() -> stringResource(R.string.wakealarm_days_free_only)
     else -> {
         val locale = LocalConfiguration.current.locales[0]
-        days.sortedBy { io.github.excusemi.pulsesquared.i18n.WeekDays.of(io.github.excusemi.pulsesquared.i18n.WeekDays.firstDay).indexOf(it) }.joinToString(", ") { it.getDisplayName(TextStyle.SHORT, locale).replace(".", "") }
+        days.sorted().joinToString(", ") { it.getDisplayName(TextStyle.SHORT, locale).replace(".", "") }
     }
 }
 

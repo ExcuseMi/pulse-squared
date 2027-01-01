@@ -9,5 +9,9 @@ object WatchModelOverride {
     /** Always-connected watches: the H5600 family and the ECB. */
     fun isAlwaysConnected(name: String): Boolean = isH5600Family(name) || "ECB" in name
 
-    fun isH5600Family(name: String): Boolean = "H5600" in name
+    /**
+     * The exact names the app works with ([io.github.excusemi.pulsesquared.watch.WatchSupport]), with or without
+     * "CASIO": a part of a name is not enough, a "DW-GH5600" or "GM-GH5600" is another watch.
+     */
+    fun isH5600Family(name: String): Boolean = io.github.excusemi.pulsesquared.watch.WatchSupport.isSupported(name)
 }

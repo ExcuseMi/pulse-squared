@@ -133,16 +133,18 @@ object RoutinesTabSearch : SearchPage(Screens.Routines.route) {
     }
 }
 
-/** Alert patterns: the four, their pattern during Do Not Disturb, and vibrate only during Do Not Disturb. */
+/** Alerts: what each choice does, during Do Not Disturb, vibrate only during it, try on the watch. */
 object BuzzPatternsSearch : SearchPage(Screens.BuzzPatterns.route) {
     override fun entries(c: SearchContext): List<SearchEntry> {
         val p = c.watchTab(c.s(R.string.rt_group_reaches), c.s(R.string.bz_title))
         val r = Screens.BuzzPatterns.route
         return listOf(
-            entry("buzz/normal", c.s(R.string.bz_normal), null, p, r, words = listOf(c.s(R.string.bz_dnd))),
-            entry("buzz/important", c.s(R.string.bz_important), null, p, r, words = listOf(c.s(R.string.bz_dnd))),
-            entry("buzz/urgent", c.s(R.string.bz_urgent), null, p, r, words = listOf(c.s(R.string.bz_dnd))),
             entry("buzz/list", c.s(R.string.bz_list), c.s(R.string.bz_list_line), p, r),
+            entry("buzz/normal", c.s(R.string.bz_normal), c.s(R.string.bz_normal_line), p, r),
+            entry("buzz/ring", c.s(R.string.bz_ring), c.s(R.string.bz_ring_line), p, r),
+            entry("buzz/dnd", c.s(R.string.bz_dnd), c.s(R.string.bz_dnd_sub), p + c.s(R.string.bz_dnd_group), r,
+                words = listOf(c.s(R.string.bz_dnd_always), c.s(R.string.bz_dnd_buzz))),
+            entry("buzz/try", c.s(R.string.bz_try), null, p, r),
             entry("buzz/dnd_vibrate", c.s(R.string.bz_dnd_vibrate), c.s(R.string.bz_dnd_vibrate_line), p + c.s(R.string.bz_dnd_group), r,
                 words = listOf(c.s(R.string.bz_dnd))),
             // How the watch alerts for calls and notifications: the watch's own setting, on watches that show notifications.
@@ -154,14 +156,14 @@ object BuzzPatternsSearch : SearchPage(Screens.BuzzPatterns.route) {
     }
 }
 
-/** Send a test notification: its type and its alert pattern. */
+/** Send a test notification: its type and how the watch alerts for it. */
 object TestNotificationSearch : SearchPage(Screens.TestNotification.route) {
     override fun entries(c: SearchContext): List<SearchEntry> {
         val p = c.watchTab(c.s(R.string.testnotif_page))
         val r = Screens.TestNotification.route
         return listOf(
             entry("testnotif/type", c.s(R.string.testnotif_type), null, p, r, words = listOf(c.s(R.string.testnotif_title))),
-            entry("testnotif/pattern", c.s(R.string.bz_pattern), null, p, r, words = listOf(c.s(R.string.testnotif_title))),
+            entry("testnotif/pattern", c.s(R.string.bz_pattern), null, p, r, words = listOf(c.s(R.string.testnotif_title), c.s(R.string.bz_title))),
         )
     }
 }

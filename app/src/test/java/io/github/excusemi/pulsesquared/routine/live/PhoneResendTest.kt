@@ -21,12 +21,18 @@ class PhoneResendTest {
         trigger = Call(B.NOTIFICATION, mapOf(B.APPS to Arg.Refs(listOf(Ref("app", pkg, "Chat"))))),
         steps = listOf(StepCall("s1", Call(B.FORWARD, buildMap { put(B.PATTERN, Arg.Scalar(pattern)); appName?.let { put(B.APP_NAME, Arg.Scalar(it)) } }))))
 
-    private fun resend(vararg r: Routine) = PhoneRoutines.resend(r.toList(), "w1", pkg, Who.NONE) { mapOf("list" to 0, "normal" to 1, "urgent" to 3).getValue(it) }
+    private fun resend(vararg r: Routine) = PhoneRoutines.resend(r.toList(), "w1", pkg, Who.NONE) { io.github.excusemi.pulsesquared.notifications.BuzzPatterns(NoStore).get(it).strength }
 
     @Test fun theAppNameIsOffUntilTheStepSaysSo() {
         assertEquals(PhoneRoutines.Resend(null), resend(routine("a", null)))
         assertEquals(PhoneRoutines.Resend(null, appName = true), resend(routine("a", "true")))
         assertEquals(PhoneRoutines.Resend(null), resend(routine("a", "false")))
+    }
+
+    private object NoStore : io.github.excusemi.pulsesquared.watch.KeyValueStore {
+        override fun get(key: String): String? = null
+        override fun put(key: String, value: String) = Unit
+        override fun delete(key: String) = Unit
     }
 
     /** The new link's resend of an email, as the listener makes it. */
@@ -42,7 +48,11 @@ class PhoneResendTest {
         assertEquals(true, resend(routine("a", "true"), routine("b", null)).appName)
         assertEquals(false, resend(routine("a", null), routine("b", "true")).appName)
         assertEquals(true, resend(routine("a", null, on = false), routine("b", "true")).appName)
-        assertEquals(true, resend(routine("a", null), routine("b", "true", "urgent")).appName)
+        assertEquals(true, resend(routine("a", null), routine("b", "true", "ring")).appName)
+        // A saved "urgent" is Buzz now: as strong as normal, louder than the list.
+        assertEquals(false, resend(routine("a", null), routine("b", "true", "urgent")).appName)
+        assertEquals(true, resend(routine("a", null, "list"), routine("b", "true", "urgent")).appName)
+        assertEquals(PhoneRoutines.Resend(null), resend(routine("a", null, "important")))
         assertEquals(false, resend(routine("a", "true", "list"), routine("b", null)).appName)
     }
 

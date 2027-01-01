@@ -15,7 +15,7 @@ class WatchModelsTest {
     @Test fun aPickedVariantIsTheModel() {
         val m = WatchModels.resolve(profiles, "CASIO GBX-H5600", "GBX-H5600KI-5")
         assertEquals("GBX-H5600KI-5", m.name)
-        assertEquals("Earth two-tone", m.variant?.name)
+        assertEquals("Brown-grey", m.variant?.name)
         assertFalse(m.needsPick)
     }
 

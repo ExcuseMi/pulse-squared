@@ -60,6 +60,9 @@ object NightRefusals {
         NightGuard.install { watch -> io.github.excusemi.pulsesquared.hrsensor.HrSensor.nightReadAt(app, watch) }
         // Only a watch that keeps a sleep record has a quiet night; an unknown model is taken as one that does.
         NightGuard.keepsNights = { watch -> keepsNights(app, watch) }
+        // The automatic sleep hours start the watch's block early: the app's own night starts at the usual bedtime.
+        val auto = io.github.excusemi.pulsesquared.nightwindow.AutoNightWindow.Store.of(app)
+        NightGuard.ownNight = { watch -> watch?.takeIf { it.isNotBlank() }?.let(auto::own) }
         // The phone's side of the quiet night: asleep since (it may start it before the window) and the wake-up.
         NightGuard.phoneAsleepSince = {
             val sleep = io.github.excusemi.pulsesquared.events.EventKind.SLEEP_STARTED

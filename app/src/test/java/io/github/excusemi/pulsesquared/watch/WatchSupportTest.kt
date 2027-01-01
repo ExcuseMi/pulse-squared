@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WatchSupportTest {
-    private val others = listOf("CASIO GMW-B5000", "CASIO DW-B5600", "CASIO GBD-H2000", "CASIO DW-GH5600",
+    private val others = listOf("CASIO GMW-B5000", "CASIO DW-B5600", "CASIO GBD-H2000", "CASIO DW-GH5600", "CASIO GM-GH5600",
         "CASIO GW-B5600", "CASIO GBX-H5600X", "CASIO GM-H5600X", "CASIO OCW-S7000", "CASIO ECB-30")
 
     @After fun reset() {

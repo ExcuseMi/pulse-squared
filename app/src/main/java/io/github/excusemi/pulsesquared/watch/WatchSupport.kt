@@ -4,11 +4,12 @@ import android.content.Context
 import io.github.excusemi.pulsesquared.utils.LocalDataStorage
 
 /**
- * The watches the app works with: the H5600 family, the same exact names as the library's isH5600Family. Another model is not paired, not connected and gets nothing from the app;
+ * The watches the app works with: the H5600 family by its exact names (this list alone decides; the library's own name
+ * table is wider). Another model is not paired, not connected and gets nothing from the app;
  * a paired one stays listed as "Not supported" with its data until it is removed.
  */
 object WatchSupport {
-    /** The DW-GH5600 is left out until it is tested on a real watch; add it back here (and in h5600.json) then. */
+    /** Only these. A name that merely holds "H5600" (DW-GH5600, GM-GH5600) is another watch: refused like any other model. */
     val SUPPORTED = listOf("DW-H5600", "GBX-H5600", "GM-H5600")
 
     /** True for a watch named [bleName] ("CASIO GBX-H5600") the app works with: the exact model name, as the library's. */

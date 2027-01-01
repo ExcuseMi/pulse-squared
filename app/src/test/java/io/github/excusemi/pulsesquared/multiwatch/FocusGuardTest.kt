@@ -89,7 +89,8 @@ class FocusGuardTest {
         "session/SessionManager.kt|sessionState|2",
         "session/WatchRoles.kt|WatchInfo|2",
         "smartalarm/SmartAlarmRunner.kt|CurrentWatch|2",
-        "smartalarm/SmartAlarmRunner.kt|Watches|1",
+        // +1: the alarm write asks the short interval of the link the repository writes on, found the same way.
+        "smartalarm/SmartAlarmRunner.kt|Watches|2",
         "time/WatchTime.kt|CurrentWatch|1",
         "utils/NightGuard.kt|CurrentWatch|1",
         "watch/AppStores.kt|CurrentWatch|1",

@@ -39,7 +39,7 @@ class DriverRowsTest {
         "alarms" to listOf("smart_alarm", "smart_alarm_time", "smart_alarm_window_min", "smart_alarm_snooze", "countdown_timer"),
         // The sound and vibration modes are no rows: the page shows each event (WatchAlerts).
         "notifications" to listOf("notification_pattern", "notification_language",
-            "notification_off_at_night", "button_tone", "button_vibration", "hourly_signal"),
+            "notification_off_at_night", "notification_popup_size", "button_tone", "button_vibration", "hourly_signal"),
     )
 
     @Test fun theGmwB5000FamilyShowsItsClassicRows() {

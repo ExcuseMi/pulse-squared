@@ -7,7 +7,8 @@ import org.avmedia.gshockapi.NotificationType
 /**
  * The `list_test` command: what the watch does with one made-up entry of its notification list. op send: event 0 (add) or
  * 1 (changed) and the flags byte, 0 (silent) or 1 (alert), the ones the app itself sends; delete: takes it off, with form
- * ([Form]) the delete frame to try, never with flags above 1; hold: the app sends nothing again after a new link for
+ * ([Form]) the delete frame to try, never with flags above 1; type, for send and the forms timed and full: the frame's kind byte
+ * ([TYPES], the ones the app itself sends), else 4 (message; timed: 0); hold: the app sends nothing again after a new link for
  * [HOLD_MS]; release: it does again, now; put_back: how the app's own go back after a new link, until the app starts
  * again: floor_ms [FLOORS] between two frames, order "pairs" (each marked read right behind itself, normal) or "adds" (all, then
  * all marks, as 0.1.523 did, at its own times); one left out stays as it is. send and delete are refused until the connection setup is over ([NOT_YET]). Entries are never kept for sending again. Pure here.
@@ -17,6 +18,8 @@ object RemoteListTest {
     const val HOLD_MS = 20 * 60_000L
 
     val FLOORS = 0..2_000
+    /** The kinds of the library's own list, 0 to 6. Casio's 7 is not in it: the library has no way to send it. */
+    val TYPES = NotificationType.entries.map { it.value }
     private val ORDERS = listOf("pairs", "adds")
 
     /** The answer to send and delete on a link whose setup is held or not done: the app itself writes nothing there. */
@@ -30,7 +33,10 @@ object RemoteListTest {
      */
     enum class Form { ZEROS, FLAG, TIMED, FULL }
 
-    data class Args(val op: Op, val id: Int, val event: Int, val flags: Int, val label: String, val time: String?, val floorMs: Long? = null, val pairs: Boolean? = null, val form: Form = Form.ZEROS)
+    /** The delete forms that carry a kind. */
+    private val TYPED = setOf(Form.TIMED, Form.FULL)
+
+    data class Args(val op: Op, val id: Int, val event: Int, val flags: Int, val label: String, val time: String?, val floorMs: Long? = null, val pairs: Boolean? = null, val form: Form = Form.ZEROS, val type: NotificationType? = null)
 
     fun parse(args: JsonObject): Result<Args> = runCatching {
         val op = Op.entries.firstOrNull { it.name.equals(args.str("op"), ignoreCase = true) } ?: throw IllegalArgumentException("op must be send, delete, hold, release or put_back")
@@ -53,21 +59,25 @@ object RemoteListTest {
         val form = if (formName == null) Form.ZEROS else Form.entries.firstOrNull { it.name.equals(formName, ignoreCase = true) } ?: throw IllegalArgumentException("form must be zeros, flag, timed or full")
         require(formName == null || op == Op.DELETE) { "form is for delete" }
         if (form == Form.FULL) require(time != null) { "form full needs the time (and label) the entry was sent with" }
-        Args(op, id ?: 0, event, flags, label, time, floor?.toLong(), order?.let { it == ORDERS[0] }, form)
+        val typeGiven = args.get("type")
+        val type = if (typeGiven == null) null else NotificationType.entries.firstOrNull { it.value == args.int("type") }
+        require(typeGiven == null || type != null) { "type must be ${TYPES.first()} to ${TYPES.last()}" }
+        require(type == null || op == Op.SEND || (op == Op.DELETE && form in TYPED)) { "type is for send and for delete with form timed or full" }
+        Args(op, id ?: 0, event, flags, label, time, floor?.toLong(), order?.let { it == ORDERS[0] }, form, type)
     }
 
-    /** A test line for the developer, not a screen text. Its number stands where the app's name goes: the watch's list shows only the first word of that, and every entry read "Pulse". */
-    fun message(a: Args, app: String, now: String): AppNotification =
-        AppNotification.create(NotificationType.MESSAGE, a.time ?: now, "${a.id}", app, a.label.ifEmpty { "Test" }).copy(id = a.id, alert = false)
+    /** A test line for the developer, not a screen text. Its number stands where the app's name goes (the watch's list shows only the first word of that), its label on the second line. */
+    fun message(a: Args, now: String): AppNotification =
+        AppNotification.create(a.type ?: NotificationType.MESSAGE, a.time ?: now, "${a.id}", a.label.ifEmpty { "Test" }, "").copy(id = a.id, alert = false)
 
     /** The delete frame of [a]'s form as (the notification, its flags); null: the app's own delete ([Form.ZEROS]). Event 2 goes with it. */
-    fun delete(a: Args, app: String, now: String): Pair<AppNotification, Int>? {
-        fun empty(time: String) = AppNotification(NotificationType.GENERIC, time, "", "", "", id = a.id, alert = false)
+    fun delete(a: Args, now: String): Pair<AppNotification, Int>? {
+        fun empty(time: String) = AppNotification(a.type ?: NotificationType.GENERIC, time, "", "", "", id = a.id, alert = false)
         return when (a.form) {
             Form.ZEROS -> null
             Form.FLAG -> empty("\u0000".repeat(15)) to 1
             Form.TIMED -> empty(now) to 1
-            Form.FULL -> message(a, app, now) to 0
+            Form.FULL -> message(a, now) to 0
         }
     }
 

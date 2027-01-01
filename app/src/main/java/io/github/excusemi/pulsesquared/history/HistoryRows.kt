@@ -106,6 +106,13 @@ data class HrSlotRow(
     val reliability: Int? = null,
 )
 
+/** Still or moving per minute of [date] (section 0x56), as runs ([DayMinutes]). */
+@Entity(tableName = "minute_day")
+data class MinuteDayRow(
+    @androidx.room.PrimaryKey val date: String,
+    val runs: String,
+)
+
 /** One blood oxygen reading at its measurement [time] (ISO local date-time, watch local time); [date] is its day. */
 @Entity(tableName = "spo2")
 data class Spo2Row(

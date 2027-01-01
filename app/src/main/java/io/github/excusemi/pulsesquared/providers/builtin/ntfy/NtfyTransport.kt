@@ -37,6 +37,11 @@ class NtfyStop {
 
 /** [NtfyTransport] on OkHttp. The stream's read timeout outlasts ntfy's 45 s keepalive, so a dead link ends it. */
 class OkHttpNtfyTransport(base: OkHttpClient = OkHttpClient()) : NtfyTransport {
+    companion object {
+        /** The most of a poll's answer that is read: 2 MB, far over any list of cached messages. */
+        const val MAX_BODY = 2L * 1024 * 1024
+    }
+
     private val poll = base.newBuilder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
     private val live = base.newBuilder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(100, TimeUnit.SECONDS).build()
 
@@ -45,7 +50,8 @@ class OkHttpNtfyTransport(base: OkHttpClient = OkHttpClient()) : NtfyTransport {
 
     override fun get(url: String, headers: Map<String, String>): NtfyResponse = try {
         poll.newCall(request(url, headers)).execute().use { r ->
-            NtfyResponse(r.code, r.body?.string().orEmpty(), truncated = r.header("X-Messages-Truncated") == "1")
+            // At most [MAX_BODY] of the answer is read: a server's answer never fills the memory.
+            NtfyResponse(r.code, r.peekBody(MAX_BODY).string(), truncated = r.header("X-Messages-Truncated") == "1")
         }
     } catch (e: IOException) {
         NtfyResponse(0, failure = e.javaClass.simpleName)

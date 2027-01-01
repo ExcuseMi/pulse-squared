@@ -28,7 +28,10 @@ enum class Group(val id: String) {
 enum class Shape { MOMENT, EVENT, MIRROR }
 
 /** One option of an enum param: its stored [id] and its label in the app's language. */
-data class Option(val id: String, val label: String)
+data class Option(val id: String, val label: String, /** What it does, under it in a list. */ val line: String = "", /** Older ids, still in saved routines, that mean this one. */ val was: Set<String> = emptySet()) {
+    /** Whether a saved [id] is this option. */
+    fun means(id: String?): Boolean = id == this.id || id in was
+}
 
 /** What kind of value a param takes; drawn by the routine page, checked by [Params]. */
 sealed interface ParamType {
@@ -56,7 +59,7 @@ sealed interface ParamType {
     /** Who calls: everyone, or the people and words of an app's filter ([io.github.excusemi.pulsesquared.notifications.AppFilter], as JSON). */
     data object Callers : ParamType
 
-    /** One of the fixed alert patterns. */
+    /** How the watch alerts: only in the list, a buzz, a ring. */
     data object AlertPattern : ParamType
 
     /** The watch settings group editor (a settings step). */

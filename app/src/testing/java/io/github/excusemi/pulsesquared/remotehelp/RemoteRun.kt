@@ -80,6 +80,10 @@ object RemoteRun {
         "raw_write" -> rawWrite(app, c)
         "stride_reset" -> strideReset(app, c)
         "transfer_ending" -> transferEnding(app, c)
+        RemoteReadSpeed.KIND -> c.args.str("choice").let { choice ->
+            runCatching { RemoteReadSpeed.set(app, choice.orEmpty()) }
+                .fold({ ok("settings reads: $choice (old: every read asks for the short connection interval)") }, { failed("needs choice: ${RemoteReadSpeed.CHOICES.joinToString()}") })
+        }
         RemoteListTest.KIND -> listTest(app, c)
         "session_start" -> RemoteSession.start(app, "command" + c.reason.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty())?.let { w ->
             val until = java.time.Instant.ofEpochMilli(w.until)
@@ -239,12 +243,11 @@ object RemoteRun {
         }
         val api = address?.let { io.github.excusemi.pulsesquared.data.repository.Watches.of(it) } ?: return failed("needs one connected watch")
         if (!api.setupOver) return failed(RemoteListTest.NOT_YET)
-        val name = app.getString(R.string.app_name)
         val now = org.avmedia.gshockapi.NotificationIds.timestamp(java.time.LocalDateTime.now())
         val delete = a.op == RemoteListTest.Op.DELETE
-        val out = if (!delete) api.sendNotificationFrame(RemoteListTest.message(a, name, now), a.event, a.flags)
-            else RemoteListTest.delete(a, name, now)?.let { (n, flags) -> api.sendNotificationFrame(n, 2, flags) } ?: api.deleteAppNotification(a.id)
-        val said = "list test: ${a.op.name.lowercase()} id ${a.id}, " + (if (delete) "form ${a.form.name.lowercase()}" else "event ${a.event}, flags ${a.flags}") + ": $out"
+        val out = if (!delete) api.sendNotificationFrame(RemoteListTest.message(a, now), a.event, a.flags)
+            else RemoteListTest.delete(a, now)?.let { (n, flags) -> api.sendNotificationFrame(n, 2, flags) } ?: api.deleteAppNotification(a.id)
+        val said = "list test: ${a.op.name.lowercase()} id ${a.id}, " + (if (delete) "form ${a.form.name.lowercase()}" else "event ${a.event}, flags ${a.flags}") + (a.type?.let { ", type ${it.value}" } ?: "") + ": $out"
         return if (out == org.avmedia.gshockapi.casio.NotificationSender.Outcome.SENT) ok(said) else failed(said)
     }
 
@@ -323,10 +326,7 @@ object RemoteRun {
             val ids = RemoteBuzz.ids(a.mode, a.n, org.avmedia.gshockapi.NotificationIds::next)
             for ((i, id) in ids.withIndex()) {
                 if (i > 0) kotlinx.coroutines.delay(a.gapMs)
-                val n = org.avmedia.gshockapi.AppNotification.create(
-                    type = org.avmedia.gshockapi.NotificationType.PHONE_CALL, timestamp = org.avmedia.gshockapi.NotificationIds.timestamp(java.time.LocalDateTime.now()),
-                    app = app.getString(R.string.app_name), title = RemoteBuzz.TITLE, text = RemoteBuzz.line(i, a),
-                ).copy(id = id)
+                val n = RemoteBuzz.message(i, a, id, org.avmedia.gshockapi.NotificationIds.timestamp(java.time.LocalDateTime.now()))
                 val ok = runCatching { on { repo.sendNotificationNow(n) } }.getOrNull() == org.avmedia.gshockapi.casio.NotificationSender.Outcome.SENT
                 steps += RemoteBuzz.Step("buzz", id, System.currentTimeMillis(), ok)
                 AppLog.log(LogSource.App, "Remote help: buzz ${i + 1} of ${a.n} to $name, id $id, ${if (ok) "written" else "not written"}")

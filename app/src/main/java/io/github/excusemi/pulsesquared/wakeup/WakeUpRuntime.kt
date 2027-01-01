@@ -350,6 +350,7 @@ object WakeUpRuntime {
     internal class SchedulerPort(private val context: Context, private val manager: AlarmManager = context.getSystemService(AlarmManager::class.java)) : WakeUpScheduler.Port {
         override fun canSchedule() = canSchedule(context)
         override fun set(alarm: Instant, window: Instant?, phone: Boolean, exact: Boolean): Boolean {
+            WakeUpNear.next = alarm
             val fire = broadcast(context, CODE_FIRE, ACTION_FIRE, alarm, phone)
             // Refused although it was allowed a moment ago: the alarm is set late rather than not at all, and never a crash.
             var asAsked = true
@@ -382,6 +383,7 @@ object WakeUpRuntime {
             return exact && asAsked
         }
         override fun cancel() {
+            WakeUpNear.next = null
             manager.cancel(broadcast(context, 41, ACTION_FIRE, null))
             manager.cancel(broadcast(context, 42, ACTION_WINDOW, null))
         }
@@ -429,6 +431,8 @@ object WakeUpRuntime {
         LockedWakeUp.save(app, bootCopy(result, WakeUpStore(app).load().lockedSound))
         // No exact alarms allowed: set anyway (it may be late), a notification until it is allowed.
         LateAlarmNotice.update(app, result is WakeUpScheduler.Result.NotAllowed)
+        // Just after a restart or an update Android may refuse them for a few minutes only.
+        if (result is WakeUpScheduler.Result.NotAllowed && ExactAgainWorker.soon(app)) ExactAgainWorker.enqueue(app)
         noteSkipped(app, now, i)
         val open = next?.takeIf { it.windowStart <= now.toInstant() && it.windowStart < it.instant }
             ?.let { WakeEvent.Window(it.instant, it.level == WakeLevel.WATCH_THEN_PHONE) }

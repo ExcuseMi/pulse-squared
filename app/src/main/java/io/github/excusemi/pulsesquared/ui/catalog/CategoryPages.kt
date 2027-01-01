@@ -13,7 +13,7 @@ enum class CategoryPage {
     WORKOUTS,
     /** Alarms: the wake-up alarms, with the watch's own alarms and the smart alarm. */
     ALARMS,
-    /** Sound and vibration: the catalog's rows, the switch per event and the test notification. */
+    /** Sound and vibration: the catalog's rows and the switch per event; the notification text's two rows are on Alerts. */
     SOUND,
     /** No category with that id. */
     UNKNOWN,

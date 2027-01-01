@@ -1,78 +1,115 @@
 package io.github.excusemi.pulsesquared.notifications
 
-import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import io.github.excusemi.pulsesquared.watch.KeyValueStore
-import kotlinx.coroutines.delay
 
 /**
- * How the watch alerts for something: [count] alerts, [GAP_MS] apart; 0 ([LIST]): not on the watch's screen and no
- * buzz or sound, it goes only into the watch's notification list (checked on a GBX-H5600). The watch can only vary
- * the count per message (beep or vibrate is a watch-wide setting), so there are exactly four, fixed: Only in the list
- * (0), Normal (1), Important (2) and Urgent (3). Their names are the app's words. [dnd]: the pattern used instead
- * while the phone's Do Not Disturb is on ([DndPatterns]); itself until the person picks another.
+ * How the watch alerts for something, one of three: Only in the list ([LIST]: not on the watch's screen, no buzz or sound;
+ * checked on a GBX-H5600), Buzz ([NORMAL]: one alert) and Ring like a call ([RING]: one incoming call alert, up to 20 s).
+ * Each is one line in the watch's list. Their names are the app's words. [dnd]: the one used instead while the phone's Do
+ * Not Disturb is on ([DndPatterns], [DndChoice]).
  */
 data class BuzzPattern(val id: String, val count: Int, val dnd: String = id) {
     val silent: Boolean get() = count <= 0
 
-    /** For the App log and Remote help. */
-    fun logText(): String = if (silent) "$id silent" else "$id $count"
+    /** One alert as for an incoming call: up to [RING_MS], ended sooner by the watch's Light button or our delete (which marks it read). */
+    val ring: Boolean get() = id == RING
+
+    /** To compare two for one notification: [RING] above Buzz above [LIST] (0). */
+    val strength: Int get() = if (ring) 2 else count
 
     companion object {
+        /** Buzz. */
         const val NORMAL = "normal"
+        /** Two and three buzzes, until 0.1.525: saved ones are Buzz ([current]). */
         const val IMPORTANT = "important"
         const val URGENT = "urgent"
+        /** Ring like a call. Never the default anywhere. */
+        const val RING = "ring"
+        /** How long the watch alerts for an incoming call by itself (measured on a GBX-H5600, 12-31). */
+        const val RING_MS = 20_000L
         /** Only in the watch's notification list: count 0. */
         const val LIST = "list"
-        /** Not at all: the first choice where a pattern also says whether the watch is told ("None"); never a pattern of its own. */
+        /** Not at all: the first choice where it also says whether the watch is told ("None"). */
         const val NONE = "none"
-        /** The start of the id of a pattern the person added before patterns were fixed (moved at the start). */
-        const val OWN = "own:"
-        /** A pattern id for the log: a built-in's id, "own" for the person's own (never its name). */
-        fun logId(id: String): String = if (id.startsWith(OWN)) "own" else id
-        const val MAX = 3
-        /**
-         * The time between the alerts of one pattern. The app sends the same notification again under the same id and
-         * the watch alerts on each update; 1.5 s lost the third of Urgent now and then on a GBX-H5600 (an update that
-         * comes while the watch still buzzes is dropped), 2.5 s leaves room.
-         */
-        const val GAP_MS = 2_500L
-        val BUILT_IN = listOf(LIST, NORMAL, IMPORTANT, URGENT)
-        /** Shown in this order: Only in the list, Normal, Important, Urgent (by count). */
-        val DEFAULTS = listOf(BuzzPattern(LIST, 0), BuzzPattern(NORMAL, 1), BuzzPattern(IMPORTANT, 2), BuzzPattern(URGENT, 3))
+        /** The older ids that are Buzz now; still in saved routines, settings, backups and setup files. */
+        val OLD = setOf(IMPORTANT, URGENT)
+        /** A saved [id] as it is today: an [OLD] one is Buzz. Any other stays; [BuzzPatterns.get] reads an unknown one as Buzz too. */
+        fun current(id: String?): String? = if (id in OLD) NORMAL else id
+        /** What [id] plays, for the log: one of the three ids. */
+        fun logId(id: String): String = if (id == LIST || id == RING) id else NORMAL
+        /** Shown in this order. */
+        val DEFAULTS = listOf(BuzzPattern(LIST, 0), BuzzPattern(NORMAL, 1), BuzzPattern(RING, 1))
+        val BUILT_IN = DEFAULTS.map { it.id }
         val NORMAL_PATTERN = DEFAULTS[1]
     }
 }
 
+/** What the app's own messages do while the phone's Do Not Disturb is on. */
+enum class DndChoice(val key: String) {
+    ALWAYS("always"), BUZZ("buzz"), LIST("list");
+
+    /** What the pattern [id] plays then. */
+    fun of(id: String): String = when (this) {
+        ALWAYS -> id
+        BUZZ -> if (id == BuzzPattern.RING) BuzzPattern.NORMAL else id
+        LIST -> BuzzPattern.LIST
+    }
+
+    companion object {
+        fun named(key: String?): DndChoice? = entries.firstOrNull { it.key == key }
+
+        /**
+         * The choices of before, one per pattern (id to id; one not named played itself), as one: any that went to the list is
+         * [LIST], else any that got fewer buzzes is [BUZZ], else [ALWAYS]. So nothing is louder than it was. Pure.
+         */
+        fun fold(old: Map<String, String>): DndChoice {
+            val quieter = old.filter { (from, to) -> from in buzzes && to in buzzes && buzzes.getValue(to) < buzzes.getValue(from) }
+            return when {
+                quieter.values.any { it == BuzzPattern.LIST } -> LIST
+                quieter.isNotEmpty() -> BUZZ
+                else -> ALWAYS
+            }
+        }
+
+        /** Whether [fold] put something only in the list that still buzzed with the choices of before. Pure. */
+        fun quieter(old: Map<String, String>): Boolean =
+            fold(old) == LIST && buzzes.any { (id, n) -> (buzzes[old[id]] ?: n) > 0 }
+
+        private val buzzes = mapOf(BuzzPattern.LIST to 0, BuzzPattern.NORMAL to 1, BuzzPattern.IMPORTANT to 2, BuzzPattern.URGENT to 3)
+    }
+}
+
 /**
- * The four patterns, app-wide (one list for every watch and every place that alerts), with the person's choice per
- * pattern for Do Not Disturb ([DND_KEY], in the app's settings: backed up and exported with them). An id that is not
- * one of the four reads as Normal.
+ * The three, app-wide, with the person's one choice for Do Not Disturb ([DND_KEY], in the app's settings: backed up and
+ * exported with them). An id that is not one of them reads as Buzz, so do the ones of before ([BuzzPattern.current]).
  */
 class BuzzPatterns(private val store: KeyValueStore) {
-    /** Only in the list, Normal, Important, Urgent, each with its Do Not Disturb pattern. */
-    fun all(): List<BuzzPattern> {
-        val dnd = dndChoices()
-        return BuzzPattern.DEFAULTS.map { p -> dnd[p.id]?.let { p.copy(dnd = it) } ?: p }
+    /** Only in the list, Buzz, Ring like a call, each with what it plays during Do Not Disturb. */
+    fun all(): List<BuzzPattern> = dnd().let { d -> BuzzPattern.DEFAULTS.map { it.copy(dnd = d.of(it.id)) } }
+
+    /** The pattern [id]; Buzz when there is none such. */
+    fun get(id: String?): BuzzPattern = all().let { l -> l.firstOrNull { it.id == BuzzPattern.current(id) } ?: l[1] }
+
+    /** The choice for Do Not Disturb; one kept per pattern by an older version (or its backup) is folded ([DndChoice.fold]). */
+    fun dnd(): DndChoice {
+        val kept = store.get(DND_KEY) ?: return DndChoice.ALWAYS
+        return DndChoice.named(kept) ?: DndChoice.fold(ofBefore(kept))
     }
 
-    /** The pattern [id]; Normal when there is none such. */
-    fun get(id: String?): BuzzPattern = all().let { l -> l.firstOrNull { it.id == id } ?: l[1] }
-
-    /** The pattern [id] uses during Do Not Disturb from now on: [to], one of the four (itself: as always). */
-    fun setDnd(id: String, to: String) {
-        if (id !in BuzzPattern.BUILT_IN || to !in BuzzPattern.BUILT_IN || id == BuzzPattern.LIST) return
-        val now = dndChoices().toMutableMap()
-        if (to == id) now.remove(id) else now[id] = to
-        if (now.isEmpty()) store.delete(DND_KEY)
-        else store.put(DND_KEY, JsonObject().apply { now.forEach { (k, v) -> addProperty(k, v) } }.toString())
-    }
-
-    /** The patterns that use another one during Do Not Disturb (id to id); none until the person picks one. */
-    fun dndChoices(): Map<String, String> = runCatching {
-        val o = JsonParser.parseString(store.get(DND_KEY) ?: return emptyMap()).asJsonObject
-        o.keySet().mapNotNull { k -> o.get(k)?.asString?.takeIf { k in BuzzPattern.BUILT_IN && it in BuzzPattern.BUILT_IN && it != k }?.let { k to it } }.toMap()
+    private fun ofBefore(kept: String): Map<String, String> = runCatching {
+        val o = JsonParser.parseString(kept).asJsonObject
+        o.keySet().mapNotNull { k -> runCatching { o.get(k).asString }.getOrNull()?.let { k to it } }.toMap()
     }.getOrDefault(emptyMap())
+
+    /** The choice was made from those of before and is quieter for some ([DndChoice.quieter]); until the person picks one ([setDnd]). */
+    fun dndQuieter(): Boolean = store.get(QUIETER_KEY) == "on" ||
+        store.get(DND_KEY)?.takeIf { DndChoice.named(it) == null }?.let { DndChoice.quieter(ofBefore(it)) } == true
+
+    fun setDnd(to: DndChoice) {
+        if (to == DndChoice.ALWAYS) store.delete(DND_KEY) else store.put(DND_KEY, to.key)
+        store.delete(QUIETER_KEY)
+    }
 
     /** "Vibrate only during Do Not Disturb" ([DndVibrate]): off until turned on. */
     fun vibrateOnlyInDnd(): Boolean = store.get(VIBRATE_KEY) == "on"
@@ -82,68 +119,19 @@ class BuzzPatterns(private val store: KeyValueStore) {
     }
 
     companion object {
-        /** Each pattern's pattern during Do Not Disturb. */
+        /** What the app's own messages do during Do Not Disturb: a [DndChoice] key, or a JSON object from before. */
         const val DND_KEY = "buzz_patterns.dnd"
+        /** "on": [dndQuieter]. */
+        const val QUIETER_KEY = "buzz_patterns.dnd_quieter"
         /** "Vibrate only during Do Not Disturb". */
         const val VIBRATE_KEY = "buzz_patterns.dnd_vibrate"
     }
 }
 
 /**
- * Plays a pattern: [send] once per buzz (its index from 0), each due on the pattern's own clock ([BuzzPattern.GAP_MS]
- * apart from the start), so the time a write takes on a slow link does not add up between the buzzes. A buzz never
- * goes out less than [MIN_GAP_MS] after the one before landed (the watch drops an update while it still buzzes). A
- * buzz that landed more than [LATE_MS] after its time: [onLate] gets its index and how late (the first such only).
- * Important and Urgent ([sendsAll]) still send every buzz, the rest at [MIN_GAP_MS] after the one before; Normal and
- * lighter end there rather than coming stretched. [send] false: the link is gone or the thing was replaced, no more
- * buzzes. [from]: the buzzes already given (a notification's first write, just landed). How many [send] wrote.
- */
-object BuzzPlayer {
-    /** Above the 1.5 s that lost buzzes on a GBX-H5600. */
-    const val MIN_GAP_MS = 2_000L
-    const val LATE_MS = BuzzPattern.GAP_MS
-
-    /** Important and Urgent: every buzz goes out, even late; Normal and lighter may end early on a slow link. */
-    fun sendsAll(p: BuzzPattern): Boolean = p.id == BuzzPattern.IMPORTANT || p.id == BuzzPattern.URGENT
-
-    suspend fun play(
-        p: BuzzPattern,
-        from: Int = 0,
-        now: () -> Long = System::currentTimeMillis,
-        wait: suspend (Long) -> Unit = { delay(it) },
-        onLate: (index: Int, lateMs: Long) -> Unit = { _, _ -> },
-        send: suspend (Int) -> Boolean,
-    ): Int {
-        val start = now()
-        // The buzz at [start]: the first of the pattern, or the one already given before [from].
-        val base = if (from > 0) from - 1 else 0
-        fun due(i: Int) = start + (i - base) * BuzzPattern.GAP_MS
-        var lastAt = start
-        var written = 0
-        var lateSeen = false
-        for (i in from until p.count.coerceAtMost(BuzzPattern.MAX)) {
-            if (i > 0) {
-                val w = maxOf(due(i), lastAt + MIN_GAP_MS) - now()
-                if (w > 0) wait(w)
-            }
-            if (!send(i)) break
-            written++
-            lastAt = now()
-            val late = lastAt - due(i)
-            if (i > 0 && late > LATE_MS) {
-                if (!lateSeen) onLate(i, late)
-                lateSeen = true
-                if (!sendsAll(p)) break
-            }
-        }
-        return written
-    }
-}
-
-/**
  * How a watch gives a pattern, from its model's vibrate flag ([io.github.excusemi.pulsesquared.watchvalues.ModelCaps]):
- * [BUZZ] with a vibration motor, else [BEEP]: the watch's own alert sound for each write, the same count and gap. (The
- * button tone flag says nothing of a notification's sound: a watch without vibration is taken to beep.) One pattern
+ * [BUZZ] with a vibration motor, else [BEEP]: the watch's own alert sound for each write. (The
+ * button tone flag says nothing of a notification's sound: a watch without vibration is taken to beep.) One
  * list for all: no second set.
  */
 enum class AlertWay(val key: String, val did: String) {
@@ -154,12 +142,11 @@ enum class AlertWay(val key: String, val did: String) {
         fun of(flags: Map<String, String>): AlertWay = if (flags["vibrate"] == "0") BEEP else BUZZ
 
         /**
-         * The App log line of a pattern played on a watch that cannot buzz ("Buzz pattern important: watch GW-B5600 has
-         * no vibration, beeped 2 quick"); null on a watch that buzzes or for a silent one. [name]: the pattern for the
-         * log (never the person's own name); [watch]: its label, null: "this watch" (the line is tagged with it).
+         * The App log line of a pattern played on a watch that cannot buzz ("Alert normal: watch GW-B5600 has no vibration,
+         * beeped"); null on a watch that buzzes or for a silent one. [watch]: its label, null: "this watch" (the line is tagged with it).
          */
-        fun line(p: BuzzPattern, name: String, watch: String?, way: AlertWay): String? =
+        fun line(p: BuzzPattern, watch: String?, way: AlertWay): String? =
             if (way == BUZZ || p.silent) null
-            else "Buzz pattern $name: ${watch?.let { "watch $it" } ?: "this watch"} has no vibration, beeped ${p.count} times"
+            else "Alert ${p.id}: ${watch?.let { "watch $it" } ?: "this watch"} has no vibration, beeped"
     }
 }

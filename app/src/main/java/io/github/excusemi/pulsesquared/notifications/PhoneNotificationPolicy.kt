@@ -227,7 +227,7 @@ class PhoneNotificationSettings(private val store: KeyValueStore, private val wa
 
     fun setWeekend(watch: String, window: WeekendWindow) = watches.put(watch, W_WEEKEND, window.encode())
 
-    /** The buzz patterns (Normal, Important, Urgent and the person's own), app-wide. */
+    /** How the watch alerts (Only in the list, Buzz, Ring like a call), app-wide. */
     val patterns = BuzzPatterns(store)
 
     /** Holiday mode (the phone's, not the watch's). */

@@ -42,8 +42,9 @@ data:
 
 - `reason` (top level or in `data`): why it is sent; shown in the app's Recent below the line.
 - `app` and `type` may sit at the top level or in `data` (as the mobile app's `data:` had them); the top level wins.
-- `type`: `message`, `calendar`, `email`, `call`, `generic` (sets the icon). Without one: `generic`; without `app`:
-  "Home Assistant".
+- `type`: `message`, `calendar`, `email`, `call`, `generic`. Without one: `generic`; without `app`: "Home Assistant".
+  It does not change how the watch alerts: the routine's step does (On the watch). Ring like a call buzzes up to
+  20 seconds and shows as a call.
 - Keep titles to 32 bytes (UTF-8); the pop-up shows about 10 characters. The text is cut at 193 bytes.
 
 ## Triggers from Home Assistant

@@ -45,6 +45,12 @@ object SettingsCatalog {
     /** The global rules of [s]: none for a watch setting that may be changed, its change waits for the watch ([SettingQueue]). */
     fun globalRules(s: CatalogSetting): List<Rule> = if (SettingQueue.queues(s)) emptyList() else GLOBAL_RULES
 
+    /**
+     * Settings not every watch of the family answers with (the pop-up size is past the end of a shorter answer): their
+     * row shows only once the watch gave a value.
+     */
+    val NEEDS_VALUE: Set<String> = setOf("notification_popup_size")
+
     private val smartAlarmOff = Rule(Cond.Eq("smart_alarm", false), Effect.DISABLE, "The smart alarm is off")
 
     /**
@@ -221,6 +227,12 @@ object SettingsCatalog {
                     Control.Choice(WatchSettingRegistry.TEXT_DIRECTIONS, listOf("Left to right", "Right to left (Arabic)"))),
                 coded("notification_off_at_night", "Quiet notifications", "When the watch does not show notifications",
                     Control.Choice(WatchSettingRegistry.QUIET_TIMES, listOf("Never quiet", "During training", "At night", "During training and at night", "Always (notifications off)"))),
+                // How much of a message the watch's pop-up shows. Only a watch whose answer has the value shows the row ([NEEDS_VALUE]).
+                coded("notification_popup_size", "Pop-up size", "How much of a notification the watch shows",
+                    Control.Choice(WatchSettingRegistry.POPUP_SIZES, listOf("Simple", "Full"), lines = mapOf(
+                        "simple" to "A small box over the clock, two lines",
+                        "full" to "The whole screen, four lines: app or sender, title and text",
+                    ))),
             ), note = "Night is the watch's sleep recording hours, set on the Sleep page."),
             // The tones of the watch's own buttons, beside the alert sounds.
             Section("tones", "Button tones", listOf(

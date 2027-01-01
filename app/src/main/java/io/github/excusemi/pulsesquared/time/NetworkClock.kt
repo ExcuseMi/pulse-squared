@@ -17,7 +17,8 @@ data class NetworkSample(val timeMs: Long, val monotonicMs: Long, val roundTripM
  * A wall clock backed by time servers: the last answer, carried forward with the clock that never jumps
  * ([monotonicMs], which also counts while the phone sleeps), so setting the phone's clock changes nothing and a sync
  * within [VALID_MS] of the last answer needs no network. Without such an answer it is the phone's clock ([phoneMs]).
- * [query] asks one server and times the exchange on the same [monotonicMs].
+ * [query] asks one server and times the exchange on the same [monotonicMs]. An answer more than [FAR_MS] from the
+ * phone's clock is refused.
  *
  * Adapted from G-Sync by krax1337 (https://github.com/krax1337/gsync), Apache License 2.0.
  */
@@ -58,14 +59,15 @@ class NetworkClock(
         withTimeoutOrNull(timeoutMs) { asked.joinAll() }
         val answers = asked.filter { it.isCompleted }.mapNotNull { runCatching { it.getCompleted() }.getOrNull() }
         asked.forEach { it.cancel() }
-        val best = answers
-            .mapNotNull { (host, r) -> (r as? SntpResult.Ok)?.let { NetworkSample(it.timeMs, it.monotonicMs, it.roundTripMs, host) } }
-            .minByOrNull { it.roundTripMs }
+        val given = answers.mapNotNull { (host, r) -> (r as? SntpResult.Ok)?.let { NetworkSample(it.timeMs, it.monotonicMs, it.roundTripMs, host) } }
+        // An answer far from the phone's clock is not used: a time server's answer carries no proof of who sent it.
+        val (near, far) = given.partition { kotlin.math.abs(it.timeMs + (monotonicMs() - it.monotonicMs) - phoneMs()) <= FAR_MS }
+        val best = near.minByOrNull { it.roundTripMs }
         if (best != null) {
             latest = best
             failure = null
         } else {
-            failure = answers.firstNotNullOfOrNull { (host, r) -> (r as? SntpResult.Failed)?.let { "$host: ${it.reason}" } }
+            failure = far.firstOrNull()?.let { "${it.server}: more than ${FAR_MS / 60_000} minutes from the phone's clock, not used" } ?: answers.firstNotNullOfOrNull { (host, r) -> (r as? SntpResult.Failed)?.let { "$host: ${it.reason}" } }
                 ?: "no server answered within ${timeoutMs / 100 / 10.0} s"
         }
         best
@@ -81,6 +83,9 @@ class NetworkClock(
     companion object {
         /** A phone's oscillator drifts tens of parts per million: half an hour keeps the error under about 50 ms. */
         const val VALID_MS = 30 * 60 * 1000L
+
+        /** An internet time further than this from the phone's clock is refused: 2 minutes. */
+        const val FAR_MS = 2 * 60 * 1000L
 
         /** The longest a refresh takes: a sync waits no longer for the network. */
         const val REFRESH_TIMEOUT_MS = 2_500L

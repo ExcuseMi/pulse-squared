@@ -10,6 +10,6 @@ class VibrateOnlyChangeTest {
         var seen: Boolean? = null
         val line = vibrateOnlyChange(true, set = { stored = true }, check = { seen = stored })
         assertEquals(true, seen)
-        assertEquals("Alert patterns: vibrate only during Do Not Disturb on", line)
+        assertEquals("Alerts: vibrate only during Do Not Disturb on", line)
     }
 }

@@ -150,4 +150,10 @@
     <string name="wakeup_watch_text_again">Geen antwoord op tijd, dus de wekker begon opnieuw. Antwoord op je telefoon.</string>
     <string name="wakeup_watch_text_loud">De telefoon gaat af. Doe de stoptaak op je telefoon.</string>
     <string name="wakeup_watch_title_still">Nog in bed? Stop op je telefoon</string>
+    <string name="wakeup_watch_ring_alarm">Wekker %1$s</string>
+    <string name="wakeup_watch_ring_alarm_short">Wekker</string>
+    <string name="wakeup_watch_ring_awake">Ben je wakker?</string>
+    <string name="wakeup_watch_ring_still">Nog in bed?</string>
+    <string name="wakeup_watch_ring_stop">Stop op je telefoon</string>
+    <string name="wakeup_watch_ring_answer">Antwoord op je telefoon</string>
 </resources>

@@ -79,6 +79,26 @@ class FullBackupTest {
         assertNull(fresh.get("update_status"))
     }
 
+    /**
+     * The person's own sealed backup, as 0.1.513 wrote it (the same format), onto a phone that has other plugin code,
+     * another server and its own token: all of the file is taken as it is, code, switch, approvals, address and secrets.
+     */
+    @Test fun aSealedBackupOf513IsTakenWholeOverWhatIsHere() {
+        val from = phone().apply { map["plugin.jsruntime.github.repos"] = """[{"repo":"example/mine","branch":"main","trusted":true}]""" }
+        from.map["plugin.home_assistant_mqtt.ha.url"] = "http://homeassistant.local:8123"
+        val file = FullBackup.write(AppDataTransfer.collect(from, { error("no history") }, "0.1.513", 1L, full = true), password.toCharArray())
+        val read = FullBackup.read(file, password.toCharArray()) as ArchiveRead.Ok
+        val here = Mem(linkedMapOf("plugin.jsruntime.hello.files" to """{"manifest.json":"{}","index.js":"log('older')"}""",
+            "plugin.jsruntime.hello.on" to "yes", "plugin.jsruntime.hello.approved" to "net",
+            "plugin.home_assistant_mqtt.ha.url" to "https://other.example.org", "plugin.home_assistant_mqtt.ha.token" to "another-token-of-this-phone-0123456789"))
+        AppDataTransfer.apply(read.content, emptyMap(), here) { error("no history") }
+        for (k in listOf("plugin.jsruntime.hello.files", "plugin.jsruntime.hello.on", "plugin.jsruntime.hello.approved", "plugin.jsruntime.github.repos",
+            "plugin.home_assistant_mqtt.ha.url", "plugin.home_assistant_mqtt.ha.token", "plugin.home_assistant_mqtt.broker.password")) {
+            assertEquals(k, from.map.getValue(k), here.get(k))
+        }
+        assertNull(here.get("plugin.jsruntime.hello.restored_on"))
+    }
+
     @Test fun aWrongPasswordIsRefusedAndTheFileHoldsNoSecretInTheClear() {
         val file = full(phone())
         assertEquals(ArchiveRead.WrongPassword, FullBackup.read(file, "correct horsf".toCharArray()))

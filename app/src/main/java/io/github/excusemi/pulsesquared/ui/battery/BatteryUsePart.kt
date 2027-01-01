@@ -212,7 +212,10 @@ internal fun SummarySection(s: BatterySummary, model: String?) {
     SectionLabel(pluralStringResource(R.plurals.battery_temperature_last_days, s.n, s.n))
     GroupCard(rows = listOf { CardBlock { Column(Modifier.testTag(BATTERY_SUMMARY_TAG), Arrangement.spacedBy(8.dp)) {
         fun perDay(v: Double) = res.getString(R.string.battery_drain_line, drainText(res, v))
-        s.perDay?.let { StatRow(stringResource(R.string.battery_summary_use), perDay(it)) }
+        s.perDay?.let {
+            StatRow(stringResource(R.string.battery_summary_use), perDay(it))
+            Text(stringResource(R.string.battery_summary_use_about), style = MaterialTheme.typography.bodySmall, color = muted)
+        }
         if (s.perDay == null) Text(stringResource(R.string.battery_summary_none), style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.testTag(BATTERY_SUMMARY_NOTE_TAG))
         BatteryUseText.change(res, s)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
         if (s.withHr != null && s.withoutHr != null) {

@@ -9,7 +9,7 @@ import io.github.excusemi.pulsesquared.R
  * step as the watch shows it, never the percent.
  */
 object BatteryScale {
-    private val MODELS = setOf("DW-H5600", "GBX-H5600", "GM-H5600", "DW-GH5600")
+    private val MODELS = setOf("DW-H5600", "GBX-H5600", "GM-H5600")
     const val HIGH = 6
     const val LOW = 1
 

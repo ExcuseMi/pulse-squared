@@ -71,7 +71,7 @@ data class AppFilter(
     /** Never the names or words: a filter in a log line says only what kind of filter it is. */
     override fun toString(): String =
         "AppFilter(people ${people.size}, groups $groupMode ${groups.size}, only ${only.size}, never ${never.size}, types off ${off.size}, " +
-            "style ${if (style.startsWith(BuzzPattern.OWN)) "own" else style}, ${typeStyles.size} types and ${personStyles.size} people styled, " +
+            "style ${BuzzPattern.logId(style)}, ${typeStyles.size} types and ${personStyles.size} people styled, " +
             "limit ${if (limited) "$limitCount per $limitMinutes min" else "none"})"
 
     fun encode(): String = JsonObject().apply {

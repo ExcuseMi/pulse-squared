@@ -205,7 +205,7 @@
     <string name="rt_sg_ntfy">ntfy messages</string>
     <string name="rt_sg_ntfy_about">Messages of the topics you pick, not while you sleep</string>
     <string name="rt_sg_ntfy_urgent">Urgent ntfy messages</string>
-    <string name="rt_sg_ntfy_urgent_about">Urgent messages, at night too, with the urgent pattern</string>
+    <string name="rt_sg_ntfy_urgent_about">Urgent messages, at night too</string>
     <string name="rt_sg_msg_title" translatable="false">{title}</string>
     <string name="rt_sg_msg_text" translatable="false">{text}</string>
     <string name="rt_sg_email">New email</string>

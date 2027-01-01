@@ -1,29 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="bz_title">Meldingspatronen</string>
-    <string name="bz_sub">Waarschuwing per app en routine</string>
-    <string name="bz_pattern">Meldingspatroon</string>
-    <string name="bz_normal">Normaal</string>
-    <string name="bz_important">Belangrijk</string>
-    <string name="bz_urgent">Dringend</string>
+    <!-- How the watch alerts, the same three choices everywhere: only in the list, a buzz, a ring like a call. The beep line names the row notify_how_calls. -->
+    <string name="bz_title">Waarschuwingen</string>
+    <string name="bz_sub">Trillen, overgaan of alleen in de lijst</string>
+    <string name="bz_pattern">Op het horloge</string>
+    <string name="bz_normal">Trillen</string>
+    <string name="bz_ring">Overgaan als een oproep</string>
     <string name="bz_list">Alleen in de lijst</string>
     <string name="bz_none">Niet</string>
-    <string name="bz_list_line">Niet op het scherm, zonder trillen of geluid</string>
-    <plurals name="bz_n">
-        <item quantity="one">Eén keer</item>
-        <item quantity="other">%1$d keer</item>
-    </plurals>
-    <string name="bz_line">%1$s (%2$s)</string>
-    <string name="bz_note">Hoe vaak het horloge waarschuwt. Bij Niet storen volgen telefoonmeldingen je telefoon; de keuze geldt voor wat de app zelf stuurt. Piepen of trillen stel je in bij Geluid en trillen.</string>
-    <string name="bz_row">%1$s. Bij Niet storen: %2$s</string>
+    <string name="bz_list_line">Trilt niet, komt niet op het scherm</string>
+    <string name="bz_normal_line">Trilt één keer kort</string>
+    <string name="bz_ring_line">Tot 20 seconden, de lichtknop stopt het. Piept ook met het geluid voor oproepen aan</string>
+    <string name="bz_ring_unchecked">Nog niet nagekeken op dit model</string>
+    <string name="bz_ring_as_buzz">Oproepen trillen nu niet op je horloge, dus dit trilt één keer kort</string>
+    <string name="bz_how_title">Wat elke keuze doet</string>
+    <string name="bz_how_list">Alleen in de lijst: trilt niet en komt niet op het scherm. Je ziet het als je kijkt.</string>
+    <string name="bz_how_normal">Trillen: trilt één keer kort.</string>
+    <string name="bz_how_ring">Overgaan als een oproep: trilt tot 20 seconden, zoals bij een telefoonoproep. Druk op de lichtknop om het te stoppen. Het horloge toont een telefoonicoon bij het bericht.</string>
+    <string name="bz_how_icon">Het berichticoon blijft aan tot je het gelezen hebt.</string>
+    <string name="bz_how_beep">Met het geluid voor oproepen aan piept het ook bij overgaan. Dat zet je uit bij Oproepen, verderop op deze pagina. Die keuze geldt ook voor echte oproepen.</string>
+    <string name="bz_how_stays">De app kan geen berichten uit de lijst op je horloge halen. Dat kun je op het horloge zelf doen.</string>
     <string name="bz_dnd">Bij Niet storen</string>
+    <string name="bz_dnd_sub">Voor wat de app stuurt. Telefoonmeldingen volgen je telefoon</string>
+    <string name="bz_dnd_quieter">Voor de update trilde het horloge bij Niet storen nog voor sommige berichten. Nu komen ze allemaal alleen in de lijst.</string>
     <string name="bz_dnd_group">Niet storen</string>
+    <string name="bz_dnd_always">Zoals altijd</string>
+    <string name="bz_dnd_buzz">Hooguit trillen</string>
     <string name="bz_dnd_vibrate">Tijdens Niet storen alleen trillen</string>
     <string name="bz_dnd_vibrate_line">Het horloge piept niet zolang je telefoon op Niet storen staat; daarna is je geluid terug</string>
     <string name="bz_sent">Op het horloge melden als het verstuurd is</string>
     <string name="bz_failed">Op het horloge melden als het niet verstuurd is</string>
     <string name="bz_try">Proberen op het horloge</string>
+    <!-- The second line and the text of the message Try on the watch sends; the first line is the choice, %1$s what it does. -->
+    <string name="bz_try_title">Testbericht</string>
+    <string name="bz_try_text">%1$s. Dit is de tekst.</string>
     <string name="bz_try_away">Verbind een horloge om het te proberen</string>
-    <string name="bz_try_title">Meldingspatroon</string>
     <string name="bz_none_tell">Niet melden</string>
 </resources>

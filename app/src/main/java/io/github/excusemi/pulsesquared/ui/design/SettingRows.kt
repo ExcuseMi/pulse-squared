@@ -277,8 +277,7 @@ fun SettingDateRow(text: RowText, date: java.time.LocalDate?, onPick: (java.time
     if (open && date != null) {
         val context = androidx.compose.ui.platform.LocalContext.current
         androidx.compose.runtime.DisposableEffect(Unit) {
-            val dialog = android.app.DatePickerDialog(context, { _, y, m, d -> open = false; onPick(java.time.LocalDate.of(y, m + 1, d)) },
-                date.year, date.monthValue - 1, date.dayOfMonth)
+            val dialog = datePickerDialog(context, date) { open = false; onPick(it) }
             dialog.setOnDismissListener { open = false }
             dialog.show()
             onDispose { dialog.setOnDismissListener(null); dialog.dismiss() }

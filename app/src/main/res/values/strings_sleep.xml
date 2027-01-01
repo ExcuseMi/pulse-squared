@@ -50,24 +50,30 @@
     <string name="sleep_window_title">Sleep recording hours</string>
     <string name="sleep_window_work">sleep hours</string>
     <string name="sleep_window_note">The watch starts recording at the start of these hours. A night can run on past the end.</string>
-    <string name="sleep_auto_window">Set the hours automatically</string>
-    <string name="sleep_auto_window_sub">Follows your nights, days and alarms</string>
-    <plurals name="sleep_auto_window_status">
-        <item quantity="one">Set automatically from your last %1$d night: asleep about %2$s, up about %3$s</item>
-        <item quantity="other">Set automatically from your last %1$d nights: asleep about %2$s, up about %3$s</item>
+    <string name="sleep_auto_window">Track my nights automatically</string>
+    <string name="sleep_auto_window_sub">The watch records up to 12 hours around your usual sleep</string>
+    <string name="sleep_auto_hours_full">Starts early, so an early night is not missed: the watch records from %1$s to %2$s, 12 hours around your usual sleep.</string>
+    <string name="sleep_auto_hours_short">Starts early, so an early night is not missed: the watch records from %1$s to %2$s, %3$s. Not the full 12 hours: with the heart rate sensor not always on or notifications quiet at night, more would cost battery or mute notifications in the evening.</string>
+    <string name="sleep_auto_own_night">For the app your night starts at %1$s.</string>
+    <string name="sleep_auto_moved_first">Set on %1$s.</string>
+    <string name="sleep_auto_moved_rhythm">Last moved on %1$s: your usual sleep times shifted.</string>
+    <string name="sleep_auto_moved_alarm">Last moved on %1$s: your alarm was after the end.</string>
+    <string name="sleep_auto_moved_alarm_over">Last moved on %1$s: back after the alarm.</string>
+    <string name="sleep_auto_moved_length">Last moved on %1$s: the heart rate or quiet notifications setting changed.</string>
+    <plurals name="sleep_auto_span_h">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
     </plurals>
-    <string name="sleep_auto_window_tonight_work">Tonight: before a workday.</string>
-    <string name="sleep_auto_window_tonight_free">Tonight: before a free day.</string>
-    <plurals name="sleep_auto_window_status_kind">
-        <item quantity="one">Set from your last %1$d night of the same kind: asleep about %2$s, up about %3$s</item>
-        <item quantity="other">Set from your last %1$d nights of the same kind: asleep about %2$s, up about %3$s</item>
-    </plurals>
-    <string name="sleep_auto_window_alarm">The hours end after your %1$s alarm.</string>
-    <string name="sleep_auto_window_row">Set automatically</string>
-    <string name="sleep_auto_window_row_kept">Set automatically. Tonight\'s plan is %1$s, close enough: the watch keeps its time.</string>
-    <string name="sleep_auto_window_row_not_on_watch">Set automatically. Planned %1$s, not on the watch yet.</string>
-    <string name="sleep_auto_window_row_not_read">Set automatically. Planned, not read from the watch yet.</string>
+    <string name="sleep_auto_span_h_min">%1$d h %2$d min</string>
+    <string name="sleep_auto_pending_hours">New recording hours: %1$s to %2$s.</string>
+    <string name="sleep_auto_pending_usual">Your usual times: %1$s and %2$s.</string>
+    <string name="sleep_auto_pending_after">They go to the watch after %1$s, with the watch connected.</string>
+    <string name="sleep_auto_pending_connect">They go to the watch as soon as it is connected.</string>
+    <string name="sleep_auto_pending_read">They go to the watch once your sleep is read from it.</string>
     <string name="sleep_auto_window_waiting">Waits for an afternoon with at least 3 nights known</string>
+    <string name="sleep_auto_window_next">The hours are set after %1$s, with the watch connected.</string>
+    <string name="sleep_auto_window_until_read">The hours are set once your sleep is read from the watch.</string>
+    <string name="sleep_auto_window_on_connect">The hours are set as soon as the watch is connected.</string>
     <string name="sleep_hrv_per_night">Heart rate variability per night</string>
     <string name="sleep_hrv_status_within">Last 7 nights: within your normal range</string>
     <string name="sleep_hrv_status_below">Last 7 nights: below your normal range</string>
@@ -102,4 +108,8 @@
         <item quantity="one">Minutes from the alarm to walking about, the last %1$d alarm morning</item>
         <item quantity="other">Minutes from the alarm to walking about, the last %1$d alarm mornings</item>
     </plurals>
+    <string name="sleep_nights_how_long">How long</string>
+    <string name="sleep_nights_when">When</string>
+    <string name="sleep_when_no_night">No night recorded</string>
+    <string name="sleep_when_usual">The lines: you usually fall asleep around %1$s and wake up around %2$s.</string>
 </resources>

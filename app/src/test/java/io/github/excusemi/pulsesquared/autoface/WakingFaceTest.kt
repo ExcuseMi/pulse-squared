@@ -38,7 +38,7 @@ class WakingFaceTest {
         d.show?.let { writes += input.at to it }
     }
 
-    private fun night(atMs: Long, steps: Long = 0) = go(AutoFaceInput.Values(atMs, steps, 58, sleepDate = "2026-12-08", sleepScore = 65, sleepTotalMin = 375))
+    private fun night(atMs: Long, steps: Long = 0) = go(AutoFaceInput.Values(atMs, steps, 58, sleepDate = "2026-12-08", sleepScore = 65, sleepTotalMin = 375, sleepRated = true))
 
     @Test fun theNightReadDuringAFalseAsleepShowsTheScoreAtTheNextAwake() {
         go(AutoFaceInput.Values(at(7, 50), 0, 60))
@@ -125,6 +125,58 @@ class WakingFaceTest {
         go(AutoFaceInput.Sleep(at(8, 0), false))
         night(at(10, 30))
         assertTrue(writes.none { it.second == scoreFace })
+    }
+
+    private val rating = Face(Face.CUSTOM, "sleep_rating")
+    private val time = Face(Face.CUSTOM, "sleep_time")
+
+    /** [first] then the heart rate after waking, at a read of [score], [rated] and [total] from the kept [from]. */
+    private fun read(first: Face, score: Long?, rated: Boolean?, total: Long?, from: AutoFaceState = st): FaceDecision = FaceRulesPlan.step(
+        ValueRules(listOf(first, Face.CUSTOM_HR).map { ValueRule(it, Rule(listOf(Condition.AfterWaking(60)))) }, Face.CUSTOM_STEPS),
+        from.copy(asleep = false, wokeUpAt = at(8, 0), wornAt = at(8, 0)),
+        AutoFaceInput.Values(at(8, 20), 0, 58, sleepDate = "2026-12-08", sleepScore = score, sleepTotalMin = total, sleepRated = rated), zone, ConditionsSnapshot(LocalDateTime.now()), false)
+
+    /** After a reset the watch's record has a score but no rating and no level: it draws the sleep time only. */
+    @Test fun aNightWithoutARatingShowsTheSleepTime() {
+        for (f in listOf(scoreFace, rating)) {
+            val d = read(f, 50, false, 397)
+            assertEquals(time, d.show)
+            assertEquals("the watch has no rating for this night yet", FaceRules.timeWhy(d.pick!!.value, d.state))
+            assertEquals("the watch has no score for this night yet", FaceRules.timeWhy(f, read(f, null, true, 397).state))
+            // A full record: the item itself, also without a total.
+            for (total in listOf(397L, null)) assertEquals(f, read(f, 50, true, total).show)
+            assertEquals(null, FaceRules.timeWhy(f, read(f, 50, true, 397).state))
+            // No total either: the next case.
+            assertEquals(1, read(f, 50, false, null).pick?.index)
+            assertEquals(Face.CUSTOM_HR, read(f, 50, false, null).show)
+            // The night before had all of it: not this night's.
+            val before = st.copy(sleepScore = 80, sleepTotalMin = 420, sleepRated = true)
+            assertEquals(time, read(f, 50, false, 397, before).show)
+            assertEquals(Face.CUSTOM_HR, read(f, 50, false, null, before).show)
+        }
+        assertEquals(time, read(time, null, null, 397).show)
+    }
+
+    @Test fun theRatingAndTheLevelMakeANightRated() {
+        fun night(rating: Int?, level: Int?) = org.avmedia.gshockapi.model.SleepNight(java.time.LocalDate.of(2026, 12, 8), 4, 50, null, level, null, null, 397, null, null, null, null, null, null, null, null, null, sleepFeedback = rating)
+        assertEquals(listOf(true, false, false, false), listOf(night(3, 40), night(null, 40), night(3, null), night(null, null)).map(FaceFacts::rated))
+    }
+
+    /** A state kept before [AutoFaceState.sleepRated]: the rating is not known, the sleep time shows until the next read. */
+    @Test fun aStateKeptWithoutTheRatingReads() {
+        val kv = object : io.github.excusemi.pulsesquared.watch.KeyValueStore {
+            val m = HashMap<String, String>()
+            override fun get(key: String) = m[key]
+            override fun put(key: String, value: String) { m[key] = value }
+            override fun delete(key: String) { m.remove(key) }
+        }
+        kv.put(AutoFaceStore.STATE, """{"tick":5,"steps":12,"sleepDate":"2026-12-08","sleepBefore":"2026-12-07","sleepScore":50,"sleepTotalMin":397,"winnerRule":2}""")
+        val s = AutoFaceStore(kv).state
+        assertEquals(AutoFaceState(tick = 5, steps = 12, sleepDate = "2026-12-08", sleepBefore = "2026-12-07", sleepScore = 50, sleepTotalMin = 397, winnerRule = 2), s)
+        assertTrue(FaceRules.usable(scoreFace, s, false))
+        assertEquals(time, FaceRules.resolve(scoreFace, s))
+        AutoFaceStore(kv).state = s.copy(sleepRated = true)
+        assertEquals(scoreFace, FaceRules.resolve(scoreFace, AutoFaceStore(kv).state))
     }
 
     @Test fun theNightInTheLogSaysWhichDateWasKeptAtTheLast5() {

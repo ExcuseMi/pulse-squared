@@ -2,6 +2,7 @@ package io.github.excusemi.pulsesquared.catalog
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.channels.awaitClose
 
 /**
  * One watch busy in a measurement or exercise screen: its `0x28` has bit 0x04 of byte 8 set ("0x28 b8=04", code byte
@@ -10,7 +11,9 @@ import java.util.concurrent.CopyOnWriteArrayList
  * leaves the watch alone: no LifeLog read ([org.avmedia.gshockapi.io.WatchQuiet] ends one before START), no settings
  * reads but `0x28`, no settings writes (each waits as a waiting change, [SettingQueue]), no time adjustment (as the
  * watch's own app), no faster reads. Only its `0x28` is read again, at [CHECK_GAPS_MS] ([dueChecks]); a reconnect
- * waits as long. When a `0x28` with the bit clear comes the hold ends ([onRelease], [onFree]): what waited runs then.
+ * waits as long. Bit 04 is set for a message's pop-up or the open message list too, which lasts seconds: while a change
+ * the person made waits, or when the bit was first seen within a minute after a message of ours, the `0x28` is read a few
+ * times sooner, once per hold ([SOON_GAPS_MS]), then at the normal gaps. When a `0x28` with the bit clear comes the hold ends ([onRelease], [onFree]): what waited runs then.
  * A person's tap and a ringing wake-up alarm go through ([org.avmedia.gshockapi.io.WatchQuiet.Through]).
  *
  * Per watch: another watch is never held. A bit that stays set is let go after [maxHoldMs], as a safety net; it holds
@@ -36,6 +39,10 @@ class WatchBusyGate(
         val nextCheckAt: Long = 0L,
         /** The reconnect tries made while unlinked ([reconnectTried]), their own count, and since when it is unlinked (0: linked). */
         val reconnects: Int = 0,
+        /** The bit was first seen shortly after a message of ours ([afterMessage]). */
+        val message: Boolean = false,
+        /** The sooner checks made ([SOON_GAPS_MS]): -1 not begun, all of them: over for this hold. */
+        val soon: Int = -1,
         val unlinkedSince: Long = 0L,
     ) {
         val why: String get() = if (untilLink) "watch busy, reason 4" else BIT_WORDS
@@ -70,6 +77,15 @@ class WatchBusyGate(
 
     /** Watches (to their address) whose bit 04 was said to be our alert, until a clear `0x28` or a real hold: one line each time. */
     private val ownSaid = ConcurrentHashMap<String, String>()
+
+    /** Whether a message of ours alerted on the watch [watch] (address) less than a minute ago. */
+    @Volatile var afterMessage: (watch: String, address: String) -> Boolean = { _, _ -> false }
+
+    /** Whether a change the person made waits for [watch] and may go out once it is free. */
+    @Volatile var personWaits: (watch: String) -> Boolean = { false }
+
+    /** The sooner checks of [watch] (address) begin, or go on at a new link: a timer finer than the minute's asks [dueChecks]. */
+    @Volatile var onSoon: (watch: String, address: String) -> Unit = { _, _ -> }
 
     /** How many waiting changes [watch] has (the release line names them). */
     @Volatile var waitingCount: (watch: String) -> Int = { 0 }
@@ -151,7 +167,9 @@ class WatchBusyGate(
         // not counted as a check: the gaps of the checks go on as they were.
         val h = holds.computeIfPresent(watch) { _, h ->
             if (h.untilLink) turned = true
-            h.copy(untilLink = false, nextCheckAt = if (h.untilLink) now + gap(0) else h.nextCheckAt, reconnects = 0, unlinkedSince = 0L)
+            // This link's own read comes now: a sooner check that fell due while away waits its gap again.
+            val next = if (h.untilLink) now + gap(0) else SOON_GAPS_MS.getOrNull(h.soon)?.let { now + it } ?: h.nextCheckAt
+            h.copy(untilLink = false, nextCheckAt = next, reconnects = 0, unlinkedSince = 0L)
         } ?: run {
             // Away when our alert ended: the 0x28 that was our alert is read again on this link.
             ownSaid[watch]?.let { address -> runCatching { onOwnAlert(watch, address) } }
@@ -159,6 +177,7 @@ class WatchBusyGate(
         }
         if (turned) log("$PREFIX (watch busy, reason 4): a new link, still held until a 0x28 with b8 bit 04 clear${tag(watch)}")
         runCatching { onCheckNow(watch, h.address) }
+        if (h.soon in SOON_GAPS_MS.indices) runCatching { onSoon(watch, h.address) }
     }
 
     /**
@@ -198,6 +217,15 @@ class WatchBusyGate(
     fun measuringAt(address: String): Boolean =
         address.isNotBlank() && holds.entries.any { (w, h) -> h.address.equals(address, ignoreCase = true) && measuring(w) }
 
+    /** Whether the watch with the address [address] is free of a measurement: now, then true at the end of each of its holds. */
+    fun free(address: String): kotlinx.coroutines.flow.Flow<Boolean> = kotlinx.coroutines.flow.callbackFlow {
+        val ended: (String, String, Set<String>) -> Unit = { _, a, _ -> if (a.equals(address, ignoreCase = true)) trySend(true) }
+        // Before the first look: a hold that ends in between is not missed.
+        onFree += ended
+        trySend(!measuringAt(address))
+        awaitClose { onFree -= ended }
+    }
+
     /** Whether the watch with the address [address] is held in any way (its connection setup writes wait then). */
     fun heldAt(address: String): Boolean =
         address.isNotBlank() && holds.entries.any { (w, h) -> h.address.equals(address, ignoreCase = true) && holds(w) }
@@ -213,11 +241,34 @@ class WatchBusyGate(
         var first = false
         val h = holds.computeIfPresent(watch) { _, h -> first = what !in h.waits; h.copy(waits = h.waits + what) } ?: return
         if (first) log("$PREFIX (${h.why}): $what waits${tag(watch)}")
+        soon(watch)
     }
+
+    /** Whether the sooner checks of [h] have a reason: the person's change waits, or anything does for a hold that began after our message. */
+    private fun soonWanted(watch: String, h: Hold): Boolean =
+        runCatching { personWaits(watch) }.getOrDefault(false) || h.message && h.waits.isNotEmpty()
+
+    /** Begins the sooner checks of [watch] when they have a reason and did not run in this hold. */
+    private fun soon(watch: String) {
+        val seen = holds[watch]?.takeIf { it.soon < 0 && !it.untilLink } ?: return
+        if (!soonWanted(watch, seen)) return
+        var begun = false
+        val h = holds.computeIfPresent(watch) { _, h ->
+            if (h.soon >= 0 || h.untilLink) h
+            else { begun = true; h.copy(soon = 0, nextCheckAt = minOf(h.nextCheckAt, clock() + SOON_GAPS_MS[0])) }
+        }
+        if (!begun || h == null) return
+        log("$PREFIX: something waits, its 0x28 is read again sooner, ${SOON_GAPS_MS.size} times at most${tag(watch)}")
+        runCatching { onSoon(watch, h.address) }
+    }
+
+    /** How long until the next of the sooner checks of [watch]; null when none is to come (free, over, not begun). */
+    fun soonInMs(watch: String, now: Long = clock()): Long? =
+        holds[watch]?.takeIf { !it.untilLink && it.soon in SOON_GAPS_MS.indices }?.let { (it.nextCheckAt - now).coerceAtLeast(0L) }
 
     /**
      * The measuring watches whose next `0x28` check is due at [now]: each is counted as checked ([CHECK_GAPS_MS] to
-     * the next). A watch whose address is not [connected] is no check and is not counted (its reconnects have their
+     * the next; the sooner ones have their own count, and end when nothing waits any more). A watch whose address is not [connected] is no check and is not counted (its reconnects have their
      * own count, [reconnectTried]). Pairs of key and address.
      */
     fun dueChecks(now: Long = clock(), connected: (address: String) -> Boolean = { true }): List<Pair<String, String>> {
@@ -226,8 +277,14 @@ class WatchBusyGate(
             if (!measuring(w)) continue
             if (!runCatching { connected(holds[w]?.address.orEmpty()) }.getOrDefault(false)) continue
             var due = false
+            val wanted = holds[w]?.let { it.soon !in SOON_GAPS_MS.indices || soonWanted(w, it) } ?: continue
             holds.computeIfPresent(w) { _, h ->
-                if (h.untilLink || now < h.nextCheckAt) h else { due = true; h.copy(checks = h.checks + 1, nextCheckAt = now + gap(h.checks + 1)) }
+                when {
+                    h.untilLink || now < h.nextCheckAt -> h
+                    h.soon !in SOON_GAPS_MS.indices -> { due = true; h.copy(checks = h.checks + 1, nextCheckAt = now + gap(h.checks + 1)) }
+                    !wanted -> h.copy(soon = SOON_GAPS_MS.size, nextCheckAt = now + gap(h.checks))
+                    else -> { due = true; h.copy(soon = h.soon + 1, nextCheckAt = now + (SOON_GAPS_MS.getOrNull(h.soon + 1) ?: gap(h.checks))) }
+                }
             }
             if (due) holds[w]?.let { out += w to it.address }
         }
@@ -276,10 +333,13 @@ class WatchBusyGate(
             else h.copy(address = address.ifBlank { h.address }, lastSeenAt = now, b8 = b8, untilLink = false,
                 nextCheckAt = if (h.untilLink) now + gap(0) else h.nextCheckAt)
         }
-        if (!started) return NOTHING
+        if (!started) return { soon(watch) }
         return {
             log("$BUSY_START: no LifeLog reads, settings reads or writes until it ends; its 0x28 is read again in ${gap(0) / 60_000} min${tag(watch)}")
             onChange()
+            if (runCatching { afterMessage(watch, address) }.getOrDefault(false)) holds.computeIfPresent(watch) { _, h -> h.copy(message = true) }
+            // A change may wait already (kept by a write this watch did not take).
+            soon(watch)
         }
     }
 
@@ -327,6 +387,13 @@ class WatchBusyGate(
 
         /** The gaps between the `0x28` checks of a measuring watch (and its reconnect tries): 2, 5, then every 10 min. */
         val CHECK_GAPS_MS = listOf(2 * 60_000L, 5 * 60_000L, 10 * 60_000L)
+
+        /**
+         * The gaps between the sooner checks of a hold ([soon]), then [CHECK_GAPS_MS]: four single `0x28` reads at most,
+         * as a real measurement may run. The one that showed ERROR had the app's larger reads beside it; of a single `0x28`
+         * no harm is recorded.
+         */
+        val SOON_GAPS_MS = listOf(5_000L, 10_000L, 20_000L, 40_000L)
 
         /** The gap after [checks] checks. Pure. */
         fun gap(checks: Int): Long = CHECK_GAPS_MS[checks.coerceIn(0, CHECK_GAPS_MS.size - 1)]

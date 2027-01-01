@@ -34,8 +34,8 @@ class PageReads(private val scope: CoroutineScope, private val state: () -> Stat
     /** How many pages of the view model are on screen; null until one said so (the page that opens it shows). */
     private val pages = MutableStateFlow<Int?>(null)
 
-    /** The read that gave up, with the session it waited on: run once that watch is ready and a page shows. */
-    private val missed = MutableStateFlow<Pair<() -> Unit, StateFlow<SessionState>>?>(null)
+    /** The read that gave up or was kept back, with what it waits for: run once that is true and a page shows. */
+    private val missed = MutableStateFlow<Pair<() -> Unit, Flow<Boolean>>?>(null)
 
     /** Whether a page of the view model is on screen (true until a page said otherwise). */
     val onScreen: Flow<Boolean> = pages.map { it == null || it > 0 }
@@ -44,7 +44,7 @@ class PageReads(private val scope: CoroutineScope, private val state: () -> Stat
         scope.launch {
             missed.collectLatest { m ->
                 if (m == null) return@collectLatest
-                combine(m.second, onScreen) { s, v -> s.readsReady && v }.first { it }
+                combine(m.second, onScreen) { ok, v -> ok && v }.first { it }
                 // One run: a page that rereads on the watch's return by itself skips it while its read runs.
                 if (missed.compareAndSet(m, null)) m.first()
             }
@@ -65,9 +65,19 @@ class PageReads(private val scope: CoroutineScope, private val state: () -> Stat
             // emu479b: a page stood on "Reading from the watch" for minutes; the line says what the wait saw.
             io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App,
                 gaveUpLine(first, LinkWait.of(s.value), onScreen.first(), retry != null))
-            if (retry != null) missed.value = retry to s
+            if (retry != null) missed.value = retry to s.map { it.readsReady }
         }
         return ok
+    }
+
+    /**
+     * The page's read was kept back by its busy watch ([io.github.excusemi.pulsesquared.ui.watchhealth.ReadKeptBack]):
+     * [retry] runs once the watch with the address [address] is [free], its link set up, and a page shows.
+     */
+    fun whenFree(address: String, free: (String) -> Flow<Boolean> = io.github.excusemi.pulsesquared.catalog.WatchBusyGate.shared::free, retry: () -> Unit) {
+        if (address.isBlank()) return
+        val ready = state()?.map { it.readsReady } ?: kotlinx.coroutines.flow.flowOf(true)
+        missed.value = retry to combine(ready, free(address)) { r, f -> r && f }
     }
 
     /** A page of the view model came on screen ([on]) or left it ([WhileShown]). */

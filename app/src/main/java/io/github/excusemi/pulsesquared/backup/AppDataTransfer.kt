@@ -64,7 +64,10 @@ object AppDataTransfer {
         val aside: Map<String, String?> = plugins.flatMap { p -> listOf("${p}restored_on", "${p}restored_approved") }.associateWith { restored[it] } + restored
         val here = kv.keys().mapNotNull { k -> kv.get(k)?.let { k to it } }.toMap()
         val r = rehome(file, content.history.keys, here)
-        kv.putAll(rehomed(settings, r, here))
+        val put = rehomed(settings, r, here).let { if (content.full) it else untrusted(it, here) }
+        kv.putAll(put)
+        // A file no password opened: what this phone approved or signed in to does not go on for what the file changed.
+        if (!content.full) unsealed(put, here).takeIf { it.isNotEmpty() }?.let(kv::putAll)
         if (aside.isNotEmpty()) kv.putAll(aside)
         // The file's watches that joined no watch here are not linked on this phone: the first pairing of the model joins them.
         val linked = addressesIn(here).map(::norm).toSet()
@@ -73,6 +76,47 @@ object AppDataTransfer {
         content.history.entries.sortedByDescending { modes[it.key] == ImportMode.REPLACE }.groupBy { r.ids[it.key] ?: it.key }
             .forEach { (watch, parts) -> parts.forEachIndexed { i, (from, rows) -> historyOf(watch).restore(rows, i == 0 && modes[from] == ImportMode.REPLACE) } }
         return r.ids
+    }
+
+    /** A server's address and the secret this phone keeps for that server. */
+    private val ADDRESS_SECRETS = mapOf(
+        "plugin.home_assistant_mqtt.ha.url" to "plugin.home_assistant_mqtt.ha.token",
+        "plugin.home_assistant_mqtt.broker.host" to "plugin.home_assistant_mqtt.broker.password",
+        "plugin.home_assistant_mqtt.broker.port" to "plugin.home_assistant_mqtt.broker.password",
+        "plugin.home_assistant_mqtt.broker.tls" to "plugin.home_assistant_mqtt.broker.password",
+        "plugin.home_assistant_mqtt.broker.websocket" to "plugin.home_assistant_mqtt.broker.password",
+        "plugin.home_assistant_mqtt.broker.path" to "plugin.home_assistant_mqtt.broker.password",
+        "log_upload_address" to "log_upload_token",
+    )
+
+    private const val REPOS = "plugin.jsruntime.github.repos"
+
+    /**
+     * What goes with the settings [put] of a file no password opened, against this phone's store [here] (null: the key
+     * goes). A JS plugin whose code the file changed is off and not approved (the backup's state waits aside for the
+     * runtime, which takes it for the official repository's code only); a server whose address the file changed loses
+     * the token or password kept here for it, so the connection asks again. The same code or address keeps them. Pure.
+     */
+    fun unsealed(put: Map<String, String>, here: Map<String, String>): Map<String, String?> {
+        val out = LinkedHashMap<String, String?>()
+        for ((k, v) in put) {
+            if (here[k] == v) continue
+            if (ExportRules.isJsCode(k)) k.removeSuffix("files").let { p -> out["${p}on"] = null; out["${p}approved"] = null }
+            val at = k.indexOf('@').let { if (it < 0) "" else k.substring(it) }
+            ADDRESS_SECRETS[k.substringBefore('@')]?.let { out[it + at] = null }
+        }
+        return out
+    }
+
+    /** [put] with no plugin repository trusted that is not trusted here already: the trust is this phone's own choice. Pure. */
+    fun untrusted(put: Map<String, String>, here: Map<String, String>): Map<String, String> {
+        val repos = put[REPOS] ?: return put
+        fun list(text: String?) = runCatching { com.google.gson.JsonParser.parseString(text).asJsonArray.map { it.asJsonObject } }.getOrNull()
+        val mine = list(here[REPOS]).orEmpty().filter { it.get("trusted")?.asBoolean == true }.mapNotNull { it.get("repo")?.asString?.lowercase() }.toSet()
+        // A list that does not read is not taken.
+        val file = list(repos) ?: return put - REPOS
+        file.forEach { o -> if (o.get("trusted")?.asBoolean == true && o.get("repo")?.asString?.lowercase() !in mine) o.addProperty("trusted", false) }
+        return put + (REPOS to com.google.gson.JsonArray().apply { file.forEach(::add) }.toString())
     }
 
     /** The file's watch ids ([ids]) and addresses ([addresses]) that are a watch linked here, to that watch's. */
@@ -117,7 +161,11 @@ object AppDataTransfer {
      * watch's, the watch list keeps the watches here, a removed mark of a linked watch's old address is not taken. Pure.
      */
     fun rehomed(settings: Map<String, String>, r: Rehome, here: Map<String, String>): Map<String, String> {
-        if (r.ids.isEmpty() && r.addresses.isEmpty()) return settings
+        if (r.ids.isEmpty() && r.addresses.isEmpty()) {
+            // No watch of the file is one here: the list still keeps the watches here, the file's come after them.
+            if (ADDRESSES !in settings) return settings
+            return settings + (ADDRESSES to (addressesIn(here) + addressesIn(settings)).distinctBy(::norm).joinToString(","))
+        }
         val out = LinkedHashMap<String, String>()
         for ((k, v) in settings) {
             if (k == ADDRESSES) continue

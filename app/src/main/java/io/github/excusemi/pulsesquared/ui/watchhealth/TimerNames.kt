@@ -61,7 +61,7 @@ object TimerNames {
             log("Timer names: timer $n $shown waits, the watch asks not to be changed [$key]")
             return WriteOutcome.Waiting
         }
-        val r = context.appEntry().repository().onWatch(address()) {
+        val r = context.appEntry().repository().onWatchForPage(address()) {
             access.updateForActivity(TimerNameCodec.CODE, n, TimerNameCodec.NAME_BYTES) { f ->
                 TimerNameCodec.withName(f, name).also { out ->
                     log("Timer names: 0x44 read ${logFrame(f)}; to write ${out?.let(::logFrame) ?: "nothing (refused)"}")

@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -79,25 +78,30 @@ fun SleepScreen(actions: @Composable RowScope.() -> Unit, onOpenDetail: (io.gith
     androidx.compose.runtime.LaunchedEffect(Unit) { windowVm.open(io.github.excusemi.pulsesquared.catalog.SettingsCatalog.HEALTH.id) }
     io.github.excusemi.pulsesquared.ui.design.WhileShown(windowVm.reread)
     val window by windowVm.ui.collectAsState()
-    // The automatic night window of the opened watch (off by default).
+    // The automatic night window of the opened watch (off by default), with that watch's key: read again when it changed
+    // (a tap, a new plan, another watch) and as time passes, so a plan of last night does not stay "tonight".
     val autoStore = remember { io.github.excusemi.pulsesquared.nightwindow.AutoNightWindow.Store.of(context) }
-    val autoWatch = remember { runCatching { io.github.excusemi.pulsesquared.session.ScreenWatch.key() }.getOrDefault("") }
-    var auto by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<AutoWindowUi?>(null) }
-    androidx.compose.runtime.LaunchedEffect(autoWatch) {
-        if (autoWatch.isNotBlank()) auto = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AutoWindowUi(autoStore.on(autoWatch), autoStore.plan(autoWatch)) }
+    var auto by remember { mutableStateOf<Pair<String, AutoWindowUi>?>(null) }
+    val autoChanged by io.github.excusemi.pulsesquared.nightwindow.AutoNightWindowRunner.changed.collectAsState()
+    val openedWatch by io.github.excusemi.pulsesquared.session.OpenedWatch.address.collectAsState()
+    val nowMs = io.github.excusemi.pulsesquared.ui.common.rememberNowMs()
+    fun autoNow(watch: String) = AutoWindowUi.of(autoStore, watch, java.time.LocalDateTime.now(), io.github.excusemi.pulsesquared.utils.NightGuard.holdsNow(watch) != null)
+    androidx.compose.runtime.LaunchedEffect(openedWatch, autoChanged, nowMs) {
+        auto = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { io.github.excusemi.pulsesquared.session.ScreenWatch.key() }.getOrDefault("").takeIf { it.isNotBlank() }?.let { it to autoNow(it) }
+        }
     }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Out of bed after each alarm morning ([io.github.excusemi.pulsesquared.wakeup.OutOfBed]), read again with the nights.
     val outOfBed by androidx.compose.runtime.produceState(emptyList<io.github.excusemi.pulsesquared.wakeup.OutOfBedDay>(), ui.nights) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { io.github.excusemi.pulsesquared.wakeup.WakeUpStore(context).outOfBed() }.getOrDefault(emptyList()) }
     }
     SleepContent(ui.nights, io.github.excusemi.pulsesquared.ui.common.rememberToday(), actions, hints, heartRate = vm::nightHeart, loading = !ui.loaded, outOfBed = outOfBed,
         sleepWindow = {
-            SleepWindowCard(window, auto, onAuto = { on ->
-                auto = auto?.copy(on = on)
-                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                    autoStore.setOn(autoWatch, on)
-                    io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Automatic night window: turned ${if (on) "on" else "off"} by hand [$autoWatch]")
+            SleepWindowCard(window, auto?.second, onAuto = { on ->
+                auto?.let { (watch, was) ->
+                    // At once as the store will have it: no plan of before.
+                    auto = watch to was.turned(on, java.time.LocalDateTime.now())
+                    io.github.excusemi.pulsesquared.nightwindow.AutoNightWindowRunner.turn(context, watch, on)
                 }
             }, onChange = windowVm::change)
         },

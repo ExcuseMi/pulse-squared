@@ -20,7 +20,7 @@ import org.junit.Test
 import org.robolectric.annotation.Config
 
 /**
- * Only the H5600 family (DW-H5600, GBX-H5600, GM-H5600; the DW-GH5600 waits for a test on a real watch): a paired watch of another model on the Watches
+ * Only the H5600 family (DW-H5600, GBX-H5600, GM-H5600): a paired watch of another model on the Watches
  * page ("Not supported", the line, a tap opens its options with only Rename and Remove), the line after a refused pairing, and About > Watches.
  */
 class UnsupportedWatchScreenshotTest : ScreenshotTest() {

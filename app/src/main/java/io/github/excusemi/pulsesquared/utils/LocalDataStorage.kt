@@ -16,6 +16,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.selects.onTimeout
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -45,11 +46,39 @@ object LocalDataStorage {
     @Volatile
     private var cache: Preferences? = null
     private val lock = Any()
-    private val writes = Channel<Pair<suspend () -> Unit, CompletableDeferred<Unit>?>>(Channel.UNLIMITED)
+    private val writes = Channel<Queued>(Channel.UNLIMITED)
     private val writing = AtomicBoolean(false)
 
-    /** How often a change was passed on to the store in this process ([io.github.excusemi.pulsesquared.log.CpuLine]). */
+    /**
+     * One change in the queue. [same]: it left the copy as it was, so only its place in the order counts. [waits]: it
+     * may wait up to [LINGER_MS] for the next write of the file ([BUNDLED]); every other change is written at once.
+     */
+    private class Queued(val change: (MutablePreferences) -> Unit, val same: Boolean, val label: String?, val waits: Boolean, val done: CompletableDeferred<Unit>)
+
+    /** How often a change was passed on to the store in this process. */
     val edits = AtomicInteger()
+
+    /**
+     * How often the file was written in this process ([io.github.excusemi.pulsesquared.log.CpuLine]): every change that
+     * waits in the queue goes into one write, so it is at most [edits].
+     */
+    val fileWrites = AtomicInteger()
+
+    /**
+     * Keys whose change by [put] may wait up to [LINGER_MS] for the next write of the file: the count of today's
+     * syncs, written again at the next one; a process killed within that second loses only that count's last step.
+     * Nothing else waits: every other key is written at once, and so is every per-watch value, whatever its name
+     * (they go through [putAndWait] and [putAllAndWait], [io.github.excusemi.pulsesquared.watch.AppStores]), a
+     * wake-up's state, the night, what was sent to the watch and what ran among them. What is shared is the write
+     * itself: all changes that wait in the queue at that moment go into one. Field 0.1.520: the file was written
+     * whole 120 times an idle hour, in bursts of 15 to 25 around each health read.
+     */
+    internal val BUNDLED = listOf("SyncsToday")
+
+    /** The longest a change of [BUNDLED] waits for another write of the file. */
+    internal const val LINGER_MS = 1_000L
+
+    internal fun bundled(key: String): Boolean = key.substringAfter('/').let { name -> BUNDLED.any { name.startsWith(it) } }
 
     /** The same writes by what they are about ([SettingLabels], never a key itself). */
     val editsOf = java.util.concurrent.ConcurrentHashMap<String, Int>()
@@ -61,19 +90,59 @@ object LocalDataStorage {
     private fun startWriter() {
         if (writing.compareAndSet(false, true)) {
             scope.launch {
-                for ((write, done) in writes) {
-                    try {
-                        write()
-                        done?.complete(Unit)
-                    } catch (e: Exception) {
-                        writeFailed = true
-                        timber.log.Timber.w(e, "Settings store: a write failed")
-                        done?.completeExceptionally(e)
+                for (first in writes) {
+                    val batch = arrayListOf(first)
+                    // Everything that waits goes into this write, in order. Changes that may wait are held for others
+                    // to join, until one comes that may not, but never longer than [LINGER_MS] after the first.
+                    fun drain() { while (true) batch += writes.tryReceive().getOrNull() ?: break }
+                    drain()
+                    val until = System.nanoTime() + LINGER_MS * 1_000_000L
+                    while (batch.all { it.waits }) {
+                        val left = (until - System.nanoTime()) / 1_000_000L
+                        if (left <= 0) break
+                        val next = kotlinx.coroutines.selects.select<Queued?> {
+                            writes.onReceiveCatching { it.getOrNull() }
+                            onTimeout(left) { null }
+                        } ?: break
+                        batch += next
+                        drain()
                     }
+                    write(batch)
                 }
             }
         }
     }
+
+    /** One write of the file for all of [batch]: the changes that left the copy as it was are only completed. */
+    private suspend fun write(batch: List<Queued>) {
+        try {
+            val real = batch.filter { !it.same || writeFailed }
+            if (real.isNotEmpty()) {
+                edits.addAndGet(real.size)
+                real.forEach { q -> q.label?.let { editsOf.merge(it, 1, Int::plus) } }
+                fileWrites.incrementAndGet()
+                store!!.edit { p -> real.forEach { it.change(p) } }
+                wrote?.invoke(real.size)
+            }
+            batch.forEach { it.done.complete(Unit) }
+        } catch (e: Exception) {
+            writeFailed = true
+            timber.log.Timber.w(e, "Settings store: a write failed")
+            if (batch.size == 1) batch[0].done.completeExceptionally(e)
+            // One change that fails does not take the others of its write with it: each goes alone, in order.
+            else for (q in batch) try {
+                fileWrites.incrementAndGet()
+                store!!.edit { p -> q.change(p) }
+                q.done.complete(Unit)
+            } catch (one: Exception) {
+                q.done.completeExceptionally(one)
+            }
+        }
+    }
+
+    /** The store, once a change was made ([change] sets it before it queues). */
+    @Volatile
+    private var store: androidx.datastore.core.DataStore<Preferences>? = null
 
     private fun snapshot(context: Context): Preferences {
         cache?.let { return it }
@@ -91,9 +160,10 @@ object LocalDataStorage {
      * change that leaves everything as it is (the same value again) is not passed on to the store: its place in the
      * queue only completes after the writes before it, the one that stored this value among them.
      */
-    private fun change(context: Context, change: (MutablePreferences) -> Unit): CompletableDeferred<Unit> {
+    private fun change(context: Context, waits: Boolean = false, change: (MutablePreferences) -> Unit): CompletableDeferred<Unit> {
         val appContext = context.applicationContext
         val base = snapshot(appContext)
+        if (store == null) store = appContext.dataStore
         startWriter()
         val done = CompletableDeferred<Unit>()
         synchronized(lock) {
@@ -102,14 +172,7 @@ object LocalDataStorage {
             val same = next == before
             if (!same) cache = next
             val label = if (same) null else SettingLabels.of(changed(before, next))
-            writes.trySend(suspend {
-                if (!same || writeFailed) {
-                    edits.incrementAndGet()
-                    label?.let { editsOf.merge(it, 1, Int::plus) }
-                    appContext.dataStore.edit { change(it) }
-                }
-                Unit
-            } to done)
+            writes.trySend(Queued(change, same, label, waits, done))
         }
         return done
     }
@@ -120,8 +183,13 @@ object LocalDataStorage {
         return (y.entries.firstOrNull { x[it.key] != it.value }?.key ?: x.keys.firstOrNull { it !in y })?.name.orEmpty()
     }
 
-    /** Stored at once for every read; the disk write follows, in order. */
-    fun put(context: Context, key: String, value: String) { putQueued(context, key, value) }
+    /**
+     * Stored at once for every read; the disk write follows, in order, at once, or for a key of [BUNDLED] with the
+     * next write of the file within [LINGER_MS].
+     */
+    fun put(context: Context, key: String, value: String) {
+        change(context, waits = bundled(key)) { it[stringPreferencesKey(key)] = value }
+    }
 
     /** [put], and what completes with its disk write. */
     fun putQueued(context: Context, key: String, value: String): kotlinx.coroutines.Deferred<Unit> =
@@ -138,6 +206,15 @@ object LocalDataStorage {
             "Settings store: the file was damaged (${e.javaClass.simpleName}); the settings start empty") }
         return emptyPreferences()
     }
+
+    /** Tests: what the file holds for [key] now, whatever still waits for its write. */
+    @androidx.annotation.VisibleForTesting
+    internal suspend fun onDisk(context: Context, key: String): String? = context.applicationContext.dataStore.data.first()[stringPreferencesKey(key)]
+
+    /** Tests: hears each write of the file, with how many changes it took. */
+    @Volatile
+    @androidx.annotation.VisibleForTesting
+    internal var wrote: ((Int) -> Unit)? = null
 
     /** Tests: forget the in-memory copy, so the next read comes from the disk. */
     @androidx.annotation.VisibleForTesting
@@ -157,12 +234,12 @@ object LocalDataStorage {
     /** Writes [values] in one write: a null value removes its key. */
     suspend fun putAllAndWait(context: Context, values: Map<String, String?>) {
         if (values.isEmpty()) return
-        change(context, setAll(values)).await()
+        change(context, change = setAll(values)).await()
     }
 
     /** [putAllAndWait] from a place that cannot wait: one write, seen by the next read at once. */
     fun putAll(context: Context, values: Map<String, String?>) {
-        if (values.isNotEmpty()) change(context, setAll(values))
+        if (values.isNotEmpty()) change(context, waits = values.keys.all(::bundled), change = setAll(values))
     }
 
     private fun setAll(values: Map<String, String?>): (MutablePreferences) -> Unit = { p ->

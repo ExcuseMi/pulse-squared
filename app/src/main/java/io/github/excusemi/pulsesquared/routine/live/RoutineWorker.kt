@@ -24,7 +24,7 @@ import timber.log.Timber
 
 /**
  * The 15-minute work, set while a routine that is on plans or waits ([needsJob]), an ntfy subscription or a mail
- * account is there to poll, or a rule uses a calendar's fact: the calendar links fetched when due, the calendars' facts, the ntfy and mail polls, and the
+ * account is there that something waits for, or a rule uses a calendar's fact: the calendar links fetched when due, the calendars' facts, the ntfy and mail polls, and the
  * routines' safety net (their feeds again and what is due; the routines' alarm is the real timer).
  */
 class RoutineWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {

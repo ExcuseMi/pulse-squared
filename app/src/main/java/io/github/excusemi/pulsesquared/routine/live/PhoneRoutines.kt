@@ -86,18 +86,18 @@ object PhoneRoutines {
 
     /**
      * The new link's resend as the routines decide (their conditions aside): why [pkg]'s notification with [who] stays
-     * off [watch] (null: a routine forwards it), whether every routine that forwards it does so silently ([count] of a
+     * off [watch] (null: a routine forwards it), whether every routine that forwards it does so silently ([strength] of a
      * pattern id: 0), and whether it starts with the app's name: as the step with the strongest pattern says, the first
      * of equals, the one [ForwardGuard] lets through to the watch.
      */
-    fun resend(routines: List<Routine>, watch: String, pkg: String, who: Who, channel: String? = null, count: (String) -> Int): Resend {
+    fun resend(routines: List<Routine>, watch: String, pkg: String, who: Who, channel: String? = null, strength: (String) -> Int): Resend {
         val f = fire("", 0, pkg, "", "", "", who, channel = channel)
         val taking = forwarding(routines, watch).filter { r ->
             (r.trigger.arg(B.APPS) as? Arg.Refs)?.v.orEmpty().any { it.id == pkg } && accepts(r, f.attrs, f.values)
         }
         if (taking.isEmpty()) return Resend(NO_ROUTINE)
         val steps = taking.flatMap { r -> r.steps.filter { it.call.key == B.FORWARD } }.map { it.call }
-        fun buzzes(c: Call) = count((c.arg(B.PATTERN) as? Arg.Scalar)?.v ?: "normal")
+        fun buzzes(c: Call) = strength((c.arg(B.PATTERN) as? Arg.Scalar)?.v ?: "normal")
         val sent = steps.maxBy(::buzzes)
         return Resend(null, silent = buzzes(sent) == 0, appName = Params.switch(sent.arg(B.APP_NAME)))
     }

@@ -101,7 +101,7 @@ class DeviceLinks(
     val openUrl: OpenUrl? = null,
     /** The Time page: the phone's time, the last set, "Send time now" and the time source. */
     val time: () -> Unit = {},
-    /** Alert patterns: how the watch alerts, for every app and routine. */
+    /** Alerts: how the watch alerts, for every app and routine. */
     val patterns: () -> Unit = {},
     /** The Battery page: the level over time and how long it lasts. */
     val battery: () -> Unit = {},

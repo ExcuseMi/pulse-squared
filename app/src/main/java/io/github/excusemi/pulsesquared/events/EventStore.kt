@@ -8,7 +8,8 @@ import java.io.File
 /**
  * The stored event history: newest first, at most [maxPerWatch] events per watch (events without a watch count as
  * one more) and none older than [maxAgeMs]. Kept in one JSON-lines file that survives an app restart; a line that
- * cannot be read (a kind a later version removed) is left out. Android-free.
+ * cannot be read (a kind a later version removed, a line cut off by a crash) is left out. Its lines are in the order
+ * the events came, oldest first: new events are added at its end. Android-free.
  */
 class EventStore(
     private val file: File?,
@@ -23,27 +24,79 @@ class EventStore(
         }
     }
 
+    /** The ids of the events the file holds, and its lines with those no longer kept; null until it was read or written here. */
+    private var onDisk: HashSet<String>? = null
+    private var fileLines = 0
+    private var rewrittenAt = 0L
+
+    /** How often the file was written whole, and how often only new lines were added, by this store. */
+    var rewrites = 0
+        private set
+    var appends = 0
+        private set
+
+    @Synchronized
     fun load(now: Long): List<Event> {
         val f = file ?: return emptyList()
         if (!f.exists()) return emptyList()
-        val read = runCatching { f.readLines() }.getOrDefault(emptyList()).mapNotNull { EventJson.read(it) }
-        return bound(read.sortedByDescending { it.createdAt }, now)
+        val lines = runCatching { f.readLines() }.getOrDefault(emptyList())
+        val read = lines.mapNotNull { EventJson.read(it) }
+        onDisk = read.mapTo(HashSet()) { it.id }
+        fileLines = lines.size
+        // The lines are in the order the events came: of two events of the same millisecond the later line is the newer.
+        return bound(read.asReversed().sortedByDescending { it.createdAt }, now)
     }
 
-    /** Writes [events] whole (a temp file renamed over the old one, so a crash leaves the old file). */
-    fun save(events: List<Event>) {
+    /**
+     * Stores [events], all that is kept now (newest first). The events the file does not hold yet are added as lines
+     * at its end; the ones no longer kept stay in it until it is written whole, and [load] leaves them out by the same
+     * bounds. Written whole (a temp file renamed over the old one, so a crash leaves the old file): the first time,
+     * when nothing is kept any more (the history was cleared), when the file would hold twice the lines that are kept,
+     * and once in [REWRITE_EVERY_MS] while it holds lines that are not. Field 0.1.520: the whole file, up to 1,000
+     * events per watch, was written 12 to 58 times an hour, 170 ms each.
+     */
+    @Synchronized
+    fun save(events: List<Event>, now: Long = System.currentTimeMillis()) {
         val f = file ?: return
+        val known = onDisk
+        val new = if (known == null) events else events.filter { it.id !in known }
+        val stale = if (known == null) 0 else fileLines - (events.size - new.size)
+        val whole = known == null || !f.exists() || events.isEmpty() ||
+            (stale > 0 && (fileLines + new.size >= 2 * events.size || now - rewrittenAt >= REWRITE_EVERY_MS || now < rewrittenAt))
+        if (!whole && new.isEmpty()) return
         runCatching {
             f.parentFile?.mkdirs()
-            val tmp = File(f.parentFile, f.name + ".tmp")
-            tmp.bufferedWriter().use { w -> events.forEach { w.write(EventJson.write(it)); w.write("\n") } }
-            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+            if (whole) {
+                val tmp = File(f.parentFile, f.name + ".tmp")
+                tmp.bufferedWriter().use { w -> events.asReversed().forEach { w.write(EventJson.write(it)); w.write("\n") } }
+                if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+                onDisk = events.mapTo(HashSet()) { it.id }
+                fileLines = events.size
+                rewrittenAt = now
+                rewrites++
+            } else {
+                // A line cut off by a crash must not swallow the next one: the new lines start on their own line.
+                val cut = f.length() > 0 && java.io.RandomAccessFile(f, "r").use { r -> r.seek(r.length() - 1); r.read() != '\n'.code }
+                java.io.FileOutputStream(f, true).bufferedWriter().use { w ->
+                    if (cut) w.write("\n")
+                    new.asReversed().forEach { w.write(EventJson.write(it)); w.write("\n") }
+                }
+                known!!.addAll(new.map { it.id })
+                fileLines += new.size + if (cut) 1 else 0
+                appends++
+            }
+        }.onFailure {
+            // What the file holds is not known any more: the next save writes it whole.
+            onDisk = null
         }
     }
 
     companion object {
         const val MAX_PER_WATCH = 1000
         const val MAX_AGE_MS = 7 * 24 * 3_600_000L
+
+        /** A file that holds lines no longer kept is written whole at least this often. */
+        const val REWRITE_EVERY_MS = 24 * 3_600_000L
     }
 }
 

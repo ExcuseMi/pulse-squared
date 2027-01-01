@@ -47,11 +47,11 @@
       },
       "variants": [
         { "code": "GBX-H5600-1", "name": "Black", "name_nl": "Zwart",
-          "colors": { "case": "#141416", "bezel": "#2B2B2F", "band": "#222225", "dial": "#B9BDB2", "accent": "#8C8C94" } },
+          "colors": { "case": "#141416", "bezel": "#63676B", "band": "#2A2A2C", "dial": "#17181A", "accent": "#1C1D20", "frame": "#9A9DA0" } },
         { "code": "GBX-H5600-2", "name": "Blue", "name_nl": "Blauw",
-          "colors": { "case": "#1B2A44", "bezel": "#2D4470", "band": "#263A60", "dial": "#B9BDB2", "accent": "#7FA7D9" } },
-        { "code": "GBX-H5600KI-5", "name": "Earth two-tone", "name_nl": "Aarde, tweekleurig", "edition": "Kanoa Igarashi signature",
-          "colors": { "case": "#2A2422", "bezel": "#332B28", "band": "#2C2523", "dial": "#B9BDB2", "accent": "#A68BE0" } }
+          "colors": { "case": "#141416", "bezel": "#B2C6DC", "band": "#426D98", "dial": "#17181A", "accent": "#F4F7FA", "frame": "#2F9BC0" } },
+        { "code": "GBX-H5600KI-5", "name": "Brown-grey", "name_nl": "Bruingrijs", "edition": "Kanoa Igarashi signature",
+          "colors": { "case": "#1E1A1A", "bezel": "#6A5D5A", "band": "#574D4B", "dial": "#17181A", "accent": "#CFAADE", "frame": "#D8C6E4" } }
       ]
     },
     {
@@ -68,13 +68,51 @@
     ,
       "variants": [
         { "code": "DW-H5600-1", "name": "Black", "name_nl": "Zwart",
-          "colors": { "case": "#141416", "bezel": "#2B2B2F", "band": "#222225", "dial": "#B9BDB2", "accent": "#8C8C94" } },
+          "colors": { "case": "#141416", "bezel": "#2E3038", "band": "#24262E", "dial": "#17181A", "accent": "#0A0B10", "frame": "#85878C" } },
         { "code": "DW-H5600-1A2", "name": "Black and blue", "name_nl": "Zwart en blauw",
-          "colors": { "case": "#141416", "bezel": "#2B2B2F", "band": "#222225", "dial": "#B9BDB2", "accent": "#3F7FD0" } },
+          "colors": { "case": "#141416", "bezel": "#1D1F29", "band": "#1B1B25", "dial": "#17181A", "accent": "#5562B8", "frame": "#7C7E86" } },
+        { "code": "DW-H5600-2", "name": "Blue-grey", "name_nl": "Blauwgrijs",
+          "colors": { "case": "#141416", "bezel": "#6C8290", "band": "#586E7C", "dial": "#17181A", "accent": "#F4F8F8", "frame": "#8E9498" } },
         { "code": "DW-H5600-7", "name": "White", "name_nl": "Wit",
-          "colors": { "case": "#D9D7D0", "bezel": "#EEEDE8", "band": "#E6E4DE", "dial": "#C9CCC2", "accent": "#2A2A2E" } },
+          "colors": { "case": "#141416", "bezel": "#F2F4F4", "band": "#E5E6E8", "dial": "#17181A", "accent": "#0A0B0D", "frame": "#8A8C8E" } },
         { "code": "DW-H5600MB-1", "name": "Black, metal bezel", "name_nl": "Zwart, metalen rand", "bezel_finish": "metal",
-          "colors": { "case": "#141416", "bezel": "#3A3A3E", "band": "#222225", "dial": "#B9BDB2", "accent": "#9A9AA2" } }
+          "colors": { "case": "#141416", "bezel": "#44484E", "band": "#22242C", "dial": "#17181A", "accent": "#B5B9BF", "frame": "#8A8C90" } },
+        { "code": "DW-H5600MB-1A4", "name": "Black and red, metal bezel", "name_nl": "Zwart en rood, metalen rand", "bezel_finish": "metal", "frame_bends": "round",
+          "colors": { "case": "#141416", "bezel": "#44444B", "band": "#24242C", "dial": "#17181A", "accent": "#BEBEC6", "frame": "#C92B4C" } },
+        { "code": "DW-H5600MB-2", "name": "Blue, metal bezel", "name_nl": "Blauw, metalen rand", "bezel_finish": "metal",
+          "colors": { "case": "#141416", "bezel": "#0A4468", "band": "#303C5E", "dial": "#17181A", "accent": "#8AB4D4", "frame": "#8A9098" } },
+        { "code": "DW-H5600MB-8", "name": "Grey, metal bezel", "name_nl": "Grijs, metalen rand", "bezel_finish": "metal",
+          "colors": { "case": "#141416", "bezel": "#5A5A5B", "band": "#474747", "dial": "#17181A", "accent": "#B6B6B8", "frame": "#8C8C8E" } },
+        { "code": "DW-H5600MB-8A9", "name": "Light grey, metal bezel", "name_nl": "Lichtgrijs, metalen rand", "bezel_finish": "metal", "frame_bends": "round",
+          "colors": { "case": "#141416", "bezel": "#92979D", "band": "#A9B0B6", "dial": "#17181A", "accent": "#E8EDF3", "frame": "#93A35C" } }
+      ]
+    },
+    {
+      "id": "gm_h5600",
+      "match": ["GM-H5600"],
+      "buttons": { "A": "upper left", "B": "upper right", "C": "lower left", "D": "lower right" },
+      "module": "3577",
+      "battery": { "charging": ["usb", "solar"] },
+      "pairing": [
+        { "do": "Keep the watch next to the phone.", "lang": { "nl": "Leg het horloge naast de telefoon.", "de": "Lege die Uhr neben das Telefon." } },
+        { "do": "On the watch, hold the lower-left button for 2 s until SETTING shows, then press the upper-left button.", "lang": { "nl": "Houd op het horloge de knop linksonder 2 s ingedrukt tot SETTING verschijnt en druk dan op de knop linksboven.", "de": "Halte an der Uhr die Taste unten links 2 s gedrückt, bis SETTING erscheint, und drücke dann die Taste oben links." } },
+        { "do": "Press lower-left until GENERAL SETTINGS, then upper-left.", "lang": { "nl": "Druk op linksonder tot GENERAL SETTINGS, dan op linksboven.", "de": "Drücke unten links bis GENERAL SETTINGS, dann oben links." } },
+        { "do": "Press lower-left until PAIRING, then upper-left. Choose PAIRING again and press upper-left.", "lang": { "nl": "Druk op linksonder tot PAIRING, dan op linksboven. Kies opnieuw PAIRING en druk op linksboven.", "de": "Drücke unten links bis PAIRING, dann oben links. Wähle erneut PAIRING und drücke oben links." } },
+        { "do": "Tap Add a watch and choose the watch in Android's list.", "lang": { "nl": "Tik op Horloge toevoegen en kies het horloge in de lijst van Android.", "de": "Tippe auf „Uhr hinzufügen“ und wähle die Uhr in der Liste von Android." } },
+        { "do": "Paired with another phone? Unpair it there first: PAIRING, then UNPAIRING.", "lang": { "nl": "Gekoppeld met een andere telefoon? Ontkoppel het daar eerst: PAIRING, dan UNPAIRING.", "de": "Mit einem anderen Telefon gekoppelt? Entkopple sie zuerst dort: PAIRING, dann UNPAIRING." } }
+      ],
+      "measurements": {
+        "heart_rate": { "supported": true },
+        "steps": { "supported": true },
+        "sleep": { "supported": true },
+        "workouts": { "supported": true },
+        "battery": { "supported": true }
+      },
+      "variants": [
+        { "code": "GM-H5600-1", "name": "Silver", "name_nl": "Zilver", "bezel_finish": "metal",
+          "colors": { "case": "#141416", "bezel": "#BCBDBF", "band": "#1E1E20", "dial": "#17181A", "accent": "#E2E3E5", "frame": "#8C8C8E" } },
+        { "code": "GM-H5600-9", "name": "Gold", "name_nl": "Goud", "bezel_finish": "metal",
+          "colors": { "case": "#141416", "bezel": "#C8AC78", "band": "#1E1E20", "dial": "#17181A", "accent": "#DCC594", "frame": "#B09866" } }
       ]
     }
   ]

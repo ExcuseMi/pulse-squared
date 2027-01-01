@@ -148,6 +148,8 @@ class WakeUpService : Service() {
             // Done or snoozed: the screen off is no longer heard, so no hold is left for the next ring or morning.
             PageHold.current.screenOff()
             stopAll()
+            // The watch's link goes back to its idle rhythm once the last deletes are out; before a snooze ends it is asked again.
+            speed { releaseAfter(); if (s is WakeState.Snoozed) due(java.time.Duration.between(Instant.now(), s.until).toMillis()) }
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             WakeUpNotifications.cancelAlertSummary(this)
             WakeUpNotifications.cancelBuzzSummary(this)
@@ -172,6 +174,14 @@ class WakeUpService : Service() {
             if (s is WakeState.AwakeCheck) foreground(s)
             ringKey = key
         }
+        // After the ring is started, never before it: the watch's link at its short interval while it buzzes or rings, and
+        // from 10 s before the next moment it may ([WakeUpLinkSpeed]; asked on its own thread).
+        speed {
+            if (ringing != null || buzzing != null || asking != null) hold() else {
+                releaseAfter()
+                WakeUpMachine.deadline(s)?.let { due(java.time.Duration.between(Instant.now(), it).toMillis()) }
+            }
+        }
         // From the window's start until the morning is done, the watch is read more often for signs of waking.
         io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.active = s.readsOften
         io.github.excusemi.pulsesquared.ui.health.WakeWindowReads.ringing = s.readsWait
@@ -195,6 +205,9 @@ class WakeUpService : Service() {
         }
         schedule(s)
     }
+
+    /** [WakeUpLinkSpeed] never stops or delays the alarm: whatever it throws is left there. */
+    private fun speed(block: WakeUpLinkSpeed.() -> Unit) { runCatching { WakeUpLinkSpeed.shared(this).block() } }
 
     private fun schedule(s: WakeState) {
         timer?.cancel()
@@ -258,10 +271,11 @@ class WakeUpService : Service() {
         val hub = WakeUpRuntime.hub(this) ?: return
         val (title, text) = WatchBuzzText.of(this, WatchBuzzText.ringing(s), WatchBuzzText.time(s.alarm))
         AppLog.log(LogSource.App, WatchWakeUpBuzz.patternLine(if (s.stillInBed) "still in bed" else "wake-up ringing", WatchWakeUpBuzz.STRONGEST))
-        buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, text).ring() }
+        val rings = WatchBuzzText.ringLines(this, WatchBuzzText.ringing(s), WatchBuzzText.time(s.alarm))
+        buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, text, rings = rings).ring(rings = true) }
     }
 
-    /** The time came: the watch buzzes, stronger each round, until you stop it; the phone stays silent. */
+    /** The time came: the watch rings like a call from the first second where it can, else buzzes stronger each round, until you stop it; the phone stays silent. */
     private fun startBuzzing(s: WakeState.Buzzing) {
         WakeUpNotifications.cancelFallback(this)
         WakeUpSoundTest.stop()
@@ -274,7 +288,8 @@ class WakeUpService : Service() {
         if (hub == null) return
         val (title, text) = WatchBuzzText.of(this, WatchBuzzText.buzzing(s), WatchBuzzText.time(s.alarm))
         AppLog.log(LogSource.App, WatchWakeUpBuzz.patternLine(if (s.awakeUntil != null) "wake-up again" else "wake-up"))
-        buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, text).rising() }
+        val rings = WatchBuzzText.ringLines(this, WatchBuzzText.buzzing(s), WatchBuzzText.time(s.alarm))
+        buzz = scope.launch { WatchWakeUpBuzz.using(hub, title, text, rings = rings).rising(rings = true) }
     }
 
     /** "Are you awake?" on the watch: one entry, buzzing gently and rising until answered, then deleted. The phone shows it full screen. */
@@ -301,6 +316,8 @@ class WakeUpService : Service() {
         mainHandler.removeCallbacks(unhush)
         sound?.cancel()
         sound = null
+        // The rings' deletes and the put back of the kept messages run behind this stop: the phone stays awake for them.
+        if (buzz != null && io.github.excusemi.pulsesquared.flavor.Flavor.WAKE_UP_RINGS) WakeUpEndLock.hold(this)
         buzz?.cancel()
         buzz = null
         ring.stop()
@@ -548,6 +565,8 @@ class WakeUpService : Service() {
     override fun onDestroy() {
         running = false
         stopAll()
+        // Destroyed in the middle of a buzz: its last deletes, then the link's idle rhythm. A snooze's own moment stays asked.
+        speed { releaseAfter() }
         WakeUpNotifications.cancelAlertSummary(this)
         WakeUpNotifications.cancelBuzzSummary(this)
         scope.cancel()

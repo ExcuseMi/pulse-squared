@@ -311,6 +311,12 @@
     <string name="catalog_opt_notification_off_at_night_except_night">At night</string>
     <string name="catalog_opt_notification_off_at_night_except_training_or_night">During training and at night</string>
     <string name="catalog_opt_notification_off_at_night_off">Always (notifications off)</string>
+    <string name="catalog_set_notification_popup_size_title">Pop-up size</string>
+    <string name="catalog_set_notification_popup_size_subtitle">How much of a notification the watch shows</string>
+    <string name="catalog_opt_notification_popup_size_simple">Simple</string>
+    <string name="catalog_opt_notification_popup_size_full">Full</string>
+    <string name="catalog_line_notification_popup_size_simple">A small box over the clock, two lines</string>
+    <string name="catalog_line_notification_popup_size_full">The whole screen, four lines: app or sender, title and text</string>
     <string name="catalog_sec_notifications_how_note">Night is the watch\'s sleep recording hours, set on the Sleep page.</string>
     <string name="catalog_reason_connect_the_watch_to_change_this">Connect the watch to change this</string>
     <string name="catalog_reason_the_watch_is_sending_health_data_try_again_in_a">The watch is sending health data; try again in a minute</string>
@@ -379,7 +385,7 @@
         <item quantity="other">%1$d workouts</item>
     </plurals>
     <string name="data_import_range">%1$s to %2$s</string>
-    <string name="data_import_settings">%1$s and %2$s. Plugins are turned off after the import.</string>
+    <string name="data_import_settings">%1$s and %2$s. Official plugins come back as they were. Other plugins are off after the import.</string>
     <plurals name="data_import_settings_count">
         <item quantity="one">%1$d setting</item>
         <item quantity="other">%1$d settings</item>

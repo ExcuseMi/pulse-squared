@@ -50,6 +50,8 @@ data class NtfyState(
     val lastTimeSec: Long? = null,
     val seen: List<String> = emptyList(),
     val lastError: String? = null,
+    /** No routine waited for it when last looked: nothing was asked since; the first poll after it takes only what is new. */
+    val idle: Boolean = false,
 )
 
 /** How a poll went. */

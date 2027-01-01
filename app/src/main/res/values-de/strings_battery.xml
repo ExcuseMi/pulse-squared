@@ -155,7 +155,8 @@
  <item quantity="one">Gemessen über %1$s an %2$d Tag.</item>
  <item quantity="other">Gemessen über %1$s an %2$d Tagen.</item>
  </plurals>
- <string name="battery_summary_note">Die Uhr zeigt ihren Akkustand in großen Stufen, daher ist das ein grober Durchschnitt. Das Laden und die erste Stufe nach unten danach zählen nicht mit.</string>
+ <string name="battery_summary_use_about">Wie viel einer vollen Akkuladung deine Uhr pro Tag verbraucht. Das Laden zählt nicht mit.</string>
+ <string name="battery_summary_note">Die Uhr zeigt ihren Akkustand in großen Stufen, daher ist das ein grober Durchschnitt. Die erste Stufe nach unten nach dem Laden zählt nicht mit: Die App weiß nicht, wie voll die Uhr war.</string>
  <string name="battery_summary_none">Kein Durchschnitt: Es wurden zu wenige ganze Stufen nach unten gemessen.</string>
  <plurals name="battery_share_measured">
  <item quantity="one">%1$d Tag gemessen</item>

@@ -64,6 +64,14 @@ object RoutinePlanner {
 
     private const val DAY_MIN = 24 * 60
 
+    /**
+     * Whether [old] is the whole day [at] as another zone saw it: under a day apart, and no midnight of [zone] (a day
+     * that really moved is one).
+     */
+    internal fun sameDayElsewhere(old: Long, at: Long, zone: java.time.ZoneId): Boolean =
+        kotlin.math.abs(old - at) < DAY_MIN * MIN &&
+            java.time.Instant.ofEpochMilli(old).atZone(zone).let { it.toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli() != old }
+
     data class Plan(
         /** New or changed occurrences, to write. */
         val put: List<Occurrence>,
@@ -101,6 +109,8 @@ object RoutinePlanner {
                 for ((lead, fireAt, until) in timings(def, r.trigger, m, zone)) {
                     val old = mine.firstOrNull { it.source == m.key && it.lead == lead && it.instant == m.at }
                         ?: mine.firstOrNull { it.source == m.key && it.lead == lead && kotlin.math.abs(it.instant - m.at) <= def.tolerance * MIN && it.id !in seen }
+                        // A whole day is the midnight of the phone's zone: after a change of zone the same day is another instant.
+                        ?: if (m.wholeDay) mine.firstOrNull { it.source == m.key && it.lead == lead && it.id !in seen && sameDayElsewhere(it.instant, m.at, zone) } else null
                     if (old == null) {
                         if (now > until) continue
                         // An all-day event already done that day under another lead (a routine from before the time of
@@ -116,6 +126,10 @@ object RoutinePlanner {
                     when (old.state) {
                         OccState.PENDING, OccState.WAITING, OccState.CANCELLED -> {
                             if (old.state == OccState.CANCELLED && now > until) continue
+                            // Taken back after it ran (its moment left the feed: a start before the plugins run, a
+                            // plugin turned off, a read that gave nothing) and back at the same instant: it ran, not
+                            // again. A moment that moved is planned anew.
+                            if (old.state == OccState.CANCELLED && old.run != null && old.instant == m.at) continue
                             val state = if (old.state == OccState.CANCELLED) OccState.PENDING else old.state
                             val o = old.copy(instant = m.at, fireAt = fireAt, deadline = until, values = m.values, end = m.end, state = state,
                                 changedAt = if (state != old.state) now else old.changedAt)

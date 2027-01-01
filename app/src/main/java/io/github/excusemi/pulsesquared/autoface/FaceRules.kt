@@ -52,21 +52,25 @@ object FaceRules {
         return if (hr.isEmpty() || hr.any { it.recentMin <= 0 }) 0 else hr.maxOf { it.recentMin }
     }
 
-    /** Whether [f] can be shown now: a heart rate item only while heart rate is measured all day, Tide only on a watch with it, a sleep item once last night is in. */
+    /** Whether [f] can be shown now: a heart rate item only while heart rate is measured all day, Tide only on a watch with it, a sleep item once last night is in with what it (or the sleep time in its place, [resolve]) shows. */
     fun usable(f: Face, st: AutoFaceState, tide: Boolean): Boolean = when {
         f == KEEP -> true
         f.face == Face.TIDE && !tide -> false
         f.custom && f.item in Face.HR_ITEMS -> st.hrMode == "always"
-        f.custom && f.item in Face.SLEEP_ITEMS -> FaceFacts.nightRead(st) && when (f.item) {
-            "sleep_score_and_level" -> st.sleepScore != null || st.sleepTotalMin != null
-            else -> st.sleepTotalMin != null
-        }
+        f.custom && f.item in Face.SLEEP_ITEMS -> FaceFacts.nightRead(st) && (st.sleepTotalMin != null || (f.item in Face.RATED_ITEMS && drawsRated(st)))
         else -> true
     }
 
-    /** The sleep score item without a score: the sleep time instead (as before). */
+    /** The watch draws the sleep score and the sleep rating: for about three nights after a reset its record has a score only. */
+    private fun drawsRated(st: AutoFaceState) = st.sleepScore != null && st.sleepRated == true
+
+    /** The sleep score or rating of a night the watch cannot draw it for: the sleep time instead. */
     fun resolve(f: Face, st: AutoFaceState): Face =
-        if (f.custom && f.item == "sleep_score_and_level" && st.sleepScore == null && st.sleepTotalMin != null) Face(Face.CUSTOM, "sleep_time") else f
+        if (f.custom && f.item in Face.RATED_ITEMS && !drawsRated(st) && st.sleepTotalMin != null) Face(Face.CUSTOM, "sleep_time") else f
+
+    /** Why [resolve] gave the sleep time for [f], for the log; null when it gave [f]. */
+    fun timeWhy(f: Face, st: AutoFaceState): String? =
+        if (resolve(f, st) == f) null else "the watch has no ${if (st.sleepScore == null) "score" else "rating"} for this night yet"
 }
 
 /** The facts the face rules read, kept in [AutoFaceState] between events. Pure. */
@@ -89,6 +93,9 @@ object FaceFacts {
     /** The line of a face write that went to the queue ([detail]: why it waits) instead of the watch. */
     fun waitsLine(face: String, item: String?, detail: String?): String =
         "Automatic watch face: $face${item?.let { " $it" }.orEmpty()} not written yet, it waits (${detail ?: "for the watch"})"
+
+    /** Whether the record of [n] has the sleep rating and the recharge level, which the watch leaves out while it has no usual values. */
+    fun rated(n: org.avmedia.gshockapi.model.SleepNight): Boolean = n.sleepFeedback in 1..5 && n.rechargeLevel != null
 
     fun nightRead(st: AutoFaceState) = st.sleepDate != null && st.sleepDate != st.sleepBefore
 
@@ -140,8 +147,9 @@ object FaceFacts {
                     wornAt = worn.wornAt, offAt = worn.offAt,
                     steps = input.steps ?: s.steps, stepsAt = if (input.steps != null) input.stepsAt ?: input.at else s.stepsAt,
                     hr = input.hr ?: s.hr, stepGoal = input.stepGoal ?: s.stepGoal,
-                    sleepDate = input.sleepDate ?: s.sleepDate, sleepScore = input.sleepScore ?: s.sleepScore, sleepTotalMin = input.sleepTotalMin ?: s.sleepTotalMin,
                 )
+                // A night comes whole: what its record lacks is not the night before's.
+                if (input.sleepDate != null) s = s.copy(sleepDate = input.sleepDate, sleepScore = input.sleepScore, sleepTotalMin = input.sleepTotalMin, sleepRated = input.sleepRated)
                 // The first steps of the morning (05:00 to 11:00), not while driving: waking up. While asleep only a rise
                 // that is walking, as for the sleep detector's awake: a turn in bed or a short trip is not getting up.
                 // Awake all night (no sleep of this night known) the morning's steps are no waking up.

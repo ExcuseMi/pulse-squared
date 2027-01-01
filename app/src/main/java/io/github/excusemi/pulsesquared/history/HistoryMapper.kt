@@ -112,6 +112,7 @@ object HistoryMapper {
             nights.groupBy { it.date }.values.map { rs -> rs.reduce { old, new -> new.over(old) } },
             DayHeartRate.rows(h.heartRateSlots),
             spo2,
+            DayMinutes.codes(h.minuteStates),
         )
     }
 

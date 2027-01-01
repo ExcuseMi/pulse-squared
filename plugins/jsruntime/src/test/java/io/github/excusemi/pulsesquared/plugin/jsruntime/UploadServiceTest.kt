@@ -276,15 +276,16 @@ class UploadServiceTest {
         assertFalse(s.waiting)
     }
 
-    @Test fun anAnswerWithAnotherStateRejects() = runBlocking {
+    /** An answer with another state is left aside: the sign-in waits on for its own. */
+    @Test fun anAnswerWithAnotherStateIsLeftAsideAndTheSignInWaitsOn() = runBlocking {
         val s = SignIns(timeoutMs = 5_000)
         val answer = async(Dispatchers.Default) { s.run(request()) { null } }
         waitFor { s.waiting }
         assertEquals(SignIns.Redirect.STATE_MISMATCH, s.redirect("pulsesquared://plugin-signin/strava_up?code=c&state=forged"))
+        assertTrue(s.waiting)
+        assertEquals(SignIns.Redirect.DELIVERED, s.redirect("pulsesquared://plugin-signin/strava_up?code=c&state=S1"))
         val served = withTimeout(5_000) { answer.await() }
-        assertFalse(served.ok)
-        assertEquals("signIn: the answer's state does not match, sign in again", served.payload)
-        assertEquals(SignIns.Redirect.NONE_WAITING, s.redirect("pulsesquared://plugin-signin/strava_up?code=c&state=S1"))
+        assertTrue(served.ok)
     }
 
     @Test fun aSignInWithoutAnswerTimesOutAndOneNotOpenedFails() = runBlocking {

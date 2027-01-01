@@ -203,7 +203,7 @@
  <string name="rt_sg_ntfy">ntfy-Nachrichten</string>
  <string name="rt_sg_ntfy_about">Nachrichten der ausgewählten Themen, nicht während du schläfst</string>
  <string name="rt_sg_ntfy_urgent">Dringende ntfy-Nachrichten</string>
- <string name="rt_sg_ntfy_urgent_about">Dringende Nachrichten, auch nachts, mit dem dringenden Muster</string>
+ <string name="rt_sg_ntfy_urgent_about">Dringende Nachrichten, auch nachts</string>
  <string name="rt_sg_email">Neue E-Mail</string>
  <string name="rt_sg_email_about">Absender und Betreff, nicht während du schläfst</string>
  <string name="rt_sg_plugin">Nachrichten von %1$s</string>

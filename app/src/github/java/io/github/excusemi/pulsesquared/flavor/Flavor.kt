@@ -20,5 +20,11 @@ object Flavor {
     /** A LifeLog or workout transfer ends with the full close, its data channels off ([io.github.excusemi.pulsesquared.session.TransferEnding]). Not in the public builds: tried in testing first. */
     const val FULL_TRANSFER_CLOSE = false
 
+    /**
+     * The wake-up alarm buzzes the watch as rings like a call ([io.github.excusemi.pulsesquared.wakeup.WakeUpRings]), and the kept
+     * messages go back to the watch's list after it. Off until the testing build has proven it for some mornings: the short buzzes of before.
+     */
+    const val WAKE_UP_RINGS = false
+
     const val NAME = "github"
 }

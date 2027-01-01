@@ -66,7 +66,7 @@ object RoutineFixtures {
     /** What the phone saw of an app's notifications: made-up names. */
     val appNames get() = AppNames(listOf("Ann", "Bob"), listOf(if (nl) "Buren" else "Neighbours"), true, listOf("msg" to (if (nl) "Berichten" else "Messages"), "promo" to (if (nl) "Aanbiedingen" else "Offers")))
 
-    val patterns get() = listOf(Option("normal", if (nl) "Normaal (1 keer)" else "Normal (once)"), Option("urgent", if (nl) "Dringend (3 keer)" else "Urgent (3 times)"))
+    val patterns get() = listOf(Option("list", if (nl) "Alleen in de lijst" else "Only in the list"), Option("normal", if (nl) "Trillen" else "Buzz", was = setOf("important", "urgent")), Option("ring", if (nl) "Overgaan als een oproep" else "Ring like a call"))
 
     val env get() = env()
     /** [notificationAccess] false: Android's notification access is off. [callsAsk]: Android does not allow all of the calls. */

@@ -52,6 +52,47 @@ class WhileRoutineTest {
         assertEquals(-1, p.index)
     }
 
+    /**
+     * Field 0.1.520: the check after each health read read the watch (0x13, 0x42) 3 to 4 times an hour, all night too.
+     * While the case stays and its values are set the read can change nothing: once an hour by day, never in the quiet night.
+     */
+    @Test fun aCheckWhoseCaseStaysReadsTheWatchOnceAnHourAndNotInTheQuietNight() {
+        val hour = WhileResolver.READ_EVERY_MS
+        val p = WhileResolver.pick(light, snap(false, true))
+        fun state(written: Map<String, String>) = WhileState(case = 1, written = written, at = 1, line = "on", rule = WhileResolver.caseKey(light, p))
+        val set = state(mapOf("auto_light" to "on", "light_duration" to "long"))
+        fun reads(last: WhileState, waiting: Map<String, String> = emptyMap(), quiet: Boolean = false, lastRead: Long? = 1_000, now: Long = 2_000) =
+            WhileResolver.readsWatch(light, p, last, waiting, quiet, lastRead, now)
+        assertFalse("read a second ago, the case stays", reads(set))
+        assertTrue("an hour since the last read", reads(set, now = 1_000 + hour))
+        assertTrue("not read in this process yet", reads(set, lastRead = null))
+        assertTrue("the clock went back", reads(set, lastRead = 5_000))
+        assertFalse("the quiet night: not even after an hour", reads(set, quiet = true, lastRead = null, now = 1_000 + 9 * hour))
+        // Such a check writes nothing, whatever the watch holds.
+        for (held in listOf(mapOf("auto_light" to "off", "light_duration" to "short"), mapOf("auto_light" to null, "light_duration" to null), set.written))
+            assertTrue(WhileResolver.decide(light, p, held, set).writes.isEmpty())
+
+        // Anything that can end in a write is read for, at night too: another case, a value not written yet, a state of before.
+        assertTrue("another case holds now", WhileResolver.readsWatch(light, WhileResolver.pick(light, snap(true, true)), set, emptyMap(), true, 1_000, 2_000))
+        assertTrue("a value was not written", reads(state(mapOf("auto_light" to "on")), quiet = true))
+        assertTrue("a state without its case", reads(set.copy(rule = null), quiet = true))
+        assertTrue("nothing said yet", reads(set.copy(line = ""), quiet = true))
+        // Held for the quiet night with the case's own value: it waits, nothing to read for.
+        val waits = state(mapOf("light_duration" to "long"))
+        assertFalse(reads(waits, waiting = mapOf("auto_light" to "on"), quiet = true))
+        assertFalse(reads(waits, waiting = mapOf("auto_light" to "on")))
+        // An older change of another value waits: by day it is looked at against the watch (and dropped there).
+        assertTrue(reads(set, waiting = mapOf("auto_light" to "off")))
+        assertFalse(reads(set, waiting = mapOf("auto_light" to "off"), quiet = true))
+        // Left as it is: no value to set, nothing to read for.
+        val other = WhileResolver.pick(light, snap(false, false))
+        val left = WhileState(case = -1, written = mapOf("auto_light" to "off"), at = 1, line = "off", rule = WhileResolver.caseKey(light, other))
+        assertFalse(WhileResolver.readsWatch(light, other, left, emptyMap(), false, 1_000, 2_000))
+        // A new link has no read yet: its first check by day reads.
+        assertTrue(WhileResolver.readKey("w", "r", 4) != WhileResolver.readKey("w", "r", 5))
+        assertEquals(WhileResolver.readKey("w", "r", 4), WhileResolver.readKey("w", "r", 4))
+    }
+
     @Test fun aNewCaseWritesWhatDiffers() {
         val p = WhileResolver.pick(light, snap(false, true))
         val d = WhileResolver.decide(light, p, mapOf("auto_light" to "off", "light_duration" to "long"), WhileState(case = -1))

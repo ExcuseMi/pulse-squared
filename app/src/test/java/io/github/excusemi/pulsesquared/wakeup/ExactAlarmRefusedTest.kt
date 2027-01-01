@@ -71,6 +71,15 @@ class ExactAlarmRefusedTest {
         assertFalse(port.set(alarm, window = null, phone = true, exact = true))
     }
 
+    @Test fun triedAgainOnlyJustAfterARestartOrAnUpdate() {
+        val span = ExactAgainWorker.SPAN_MS
+        val now = 1_800_000_000_000L
+        assertTrue("restart", ExactAgainWorker.soon(60_000, now, updated = 0))
+        assertTrue("update", ExactAgainWorker.soon(span * 10, now, updated = now - 60_000))
+        assertFalse("long after both", ExactAgainWorker.soon(span, now, updated = now - span))
+        assertFalse("a clock set back", ExactAgainWorker.soon(span, now, updated = now + 60_000))
+    }
+
     private fun phone(): Context = object : ContextWrapper(context) {
         override fun getSystemService(name: String): Any? = if (name == Context.ALARM_SERVICE) manager else super.getSystemService(name)
     }

@@ -123,6 +123,28 @@ class RoutineDecisionsTest {
         assertEquals(1, earlier.put.size)
     }
 
+    /** Review 01-01 routines 2: the phone changed zone; the same whole day is another instant, not another event. */
+    @Test fun aWholeDayReminderThatRanDoesNotRunAgainInAnotherZone() {
+        val far = ZoneId.of("America/New_York")
+        val event = day.plusDays(2)
+        val r = routine("r1", agenda).let { it.copy(trigger = Call(agenda.key, mapOf("before" to Arg.Ids(listOf("1440"))))) }
+        val there = Moment("cal:1:e", event.atStartOfDay(far).toInstant().toEpochMilli(), wholeDay = true)
+        val before = wholeDay(event)
+        val now = at(event.minusDays(1), 12)
+        fun plan(old: Occurrence, m: Moment, z: ZoneId) = RoutinePlanner.plan(listOf(r), { catalog.trigger(it) }, { true }, mapOf(agenda.key to listOf(m)), listOf(old), now, z)
+        val ran = Occurrence("r1", r.watch, agenda.key, before.key, before.at, 1440, at(event.minusDays(1), 9), before.at, OccState.FIRED, run = "run1")
+        val p = plan(ran, there, far)
+        assertTrue("it ran: nothing new", p.put.isEmpty())
+        assertTrue(p.cancel.isEmpty() && p.retract.isEmpty())
+        // One that waits moves with the zone: one occurrence, at the new zone's time.
+        val open = plan(ran.copy(state = OccState.PENDING, run = null, fireAt = now + min), there, far)
+        assertEquals(listOf(there.at), open.put.map { it.instant })
+        assertEquals(1, open.delete.size)
+        // The event moved a day in the same zone: another day, it reminds again.
+        val moved = plan(ran, wholeDay(event.plusDays(1)), zone)
+        assertEquals(listOf(wholeDay(event.plusDays(1)).at), moved.put.map { it.instant })
+    }
+
     @Test fun aTimedEventKeepsItsLead() {
         val start = at(day, 14)
         val t = timings(emptyMap(), Moment("cal:1:t", start)).single()

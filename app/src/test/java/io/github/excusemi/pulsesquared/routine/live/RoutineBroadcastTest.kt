@@ -223,7 +223,7 @@ class RoutineBroadcastTest {
     private fun pausedWatch(gate: CompletableDeferred<Unit>): AtomicInteger {
         val asked = AtomicInteger()
         val w = mockk<WatchNotifications>(relaxed = true)
-        coEvery { w.send(any(), any(), any(), any(), any()) } coAnswers { asked.incrementAndGet(); gate.await(); NotificationSender.Outcome.SENT }
+        coEvery { w.send(any(), any(), any(), any(), any(), any()) } coAnswers { asked.incrementAndGet(); gate.await(); NotificationSender.Outcome.SENT }
         every { hub.connectedWatches() } returns listOf(WatchId("w1") to "00:00:00:00:00:01")
         every { hub.linkedAddressOf(any()) } returns "00:00:00:00:00:01"
         mockkObject(WatchNotifications.Companion)

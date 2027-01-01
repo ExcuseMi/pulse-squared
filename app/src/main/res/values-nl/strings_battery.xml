@@ -151,7 +151,8 @@
         <item quantity="one">Gemeten over %1$s op %2$d dag.</item>
         <item quantity="other">Gemeten over %1$s op %2$d dagen.</item>
     </plurals>
-    <string name="battery_summary_note">Het horloge geeft zijn batterijniveau in grote stappen, dus dit is een ruw gemiddelde. Opladen en de eerste stap omlaag daarna tellen niet mee.</string>
+    <string name="battery_summary_use_about">Hoeveel van een volle batterij je horloge per dag verbruikt. Opladen telt niet mee.</string>
+    <string name="battery_summary_note">Het horloge geeft zijn batterijniveau in grote stappen, dus dit is een ruw gemiddelde. De eerste stap omlaag na het opladen telt niet mee: de app weet niet hoe vol het horloge was.</string>
     <string name="battery_summary_none">Geen gemiddelde: er zijn te weinig hele stappen omlaag gemeten.</string>
     <plurals name="battery_share_measured">
         <item quantity="one">%1$d dag gemeten</item>

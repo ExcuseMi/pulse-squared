@@ -93,6 +93,17 @@ class NtfyTest {
         assertEquals(listOf("m3CCCCCCCCCC"), r.messages.map { it.key })
     }
 
+    /** A server's answer without end is read only so far. */
+    @Test fun aPollReadsAtMostItsLimitOfAnAnswer() {
+        val big = okhttp3.ResponseBody.create(null, ByteArray((OkHttpNtfyTransport.MAX_BODY + 4096).toInt()) { 'a'.code.toByte() })
+        val client = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("OK").body(big).build()
+        }.build()
+        val reply = OkHttpNtfyTransport(client).get("https://ntfy.example.org/topic/json?poll=1", emptyMap())
+        assertEquals(200, reply.code)
+        assertEquals(OkHttpNtfyTransport.MAX_BODY.toInt(), reply.body.length)
+    }
+
     @Test fun seenIsBounded() {
         val events = (1..NtfyIntake.SEEN_MAX + 20).map { NtfyEvent("id$it", 1_796_200_000L + it, "message", message = "x") }
         val t = NtfyIntake.take(sub, NtfyState(), events)

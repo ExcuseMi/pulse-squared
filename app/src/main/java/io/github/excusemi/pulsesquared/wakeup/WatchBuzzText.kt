@@ -4,8 +4,8 @@ import android.content.Context
 import io.github.excusemi.pulsesquared.R
 
 /**
- * What the watch shows while it buzzes for the wake-up: what it is and what to do, in the title too (the watch may show
- * only the title of a call alert; Casio's own app sends a call with the title alone). Owner 12-19: the alarm and the
+ * What the watch shows while it buzzes for the wake-up: what it is and what to do, in the title too: that is the
+ * first line, and all the watch's list shows ([io.github.excusemi.pulsesquared.notifications.Glance.own]). Owner 12-19: the alarm and the
  * awake check buzzed on and on and the watch showed nothing readable; the buzz after an unanswered question even said
  * "Wake-up 11:00" like the first one. Every buzz entry has a title and a text.
  */
@@ -44,6 +44,23 @@ object WatchBuzzText {
     private fun alarmTitle(context: Context, time: String): String =
         context.getString(R.string.wakeup_watch_title_alarm, time).takeIf { it.toByteArray(Charsets.UTF_8).size <= TITLE_BYTES }
             ?: context.getString(R.string.wakeup_watch_title_alarm_short)
+
+    /** The first line of a ring's pop-up, in bytes (UTF-8): what the watch showed whole of it on 12-31 was shorter; kept short to be read at a glance. */
+    const val RING_LINE_BYTES = 16
+
+    /**
+     * The two lines of a ring ([WakeUpRings]) for [kind]: the watch's pop-up for a call shows its app field, then the
+     * start of its title (seen on a GBX-H5600, 12-31). The first says what it is, with the alarm's [time] when that
+     * fits; the second what to do, its first words enough when the watch cuts it off.
+     */
+    fun ringLines(context: Context, kind: Kind, time: String): Pair<String, String> = io.github.excusemi.pulsesquared.i18n.AppLanguage.wrap(context).let { c ->
+        val alarm = c.getString(R.string.wakeup_watch_ring_alarm, time).takeIf { it.toByteArray(Charsets.UTF_8).size <= RING_LINE_BYTES } ?: c.getString(R.string.wakeup_watch_ring_alarm_short)
+        when (kind) {
+            Kind.ALARM, Kind.LOUD -> alarm to c.getString(R.string.wakeup_watch_ring_stop)
+            Kind.ASK, Kind.ASK_UP, Kind.AGAIN -> c.getString(R.string.wakeup_watch_ring_awake) to c.getString(R.string.wakeup_watch_ring_answer)
+            Kind.STILL_IN_BED -> c.getString(R.string.wakeup_watch_ring_still) to c.getString(R.string.wakeup_watch_ring_stop)
+        }
+    }
 
     /**
      * The alarm's time for the watch: 24 h "HH:mm" in ASCII digits whatever the phone's language (a 12 h time with a

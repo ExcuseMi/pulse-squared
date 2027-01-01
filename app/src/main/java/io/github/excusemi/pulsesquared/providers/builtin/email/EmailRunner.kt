@@ -56,7 +56,11 @@ object EmailRunner {
 
     fun install(context: Context) {
         val c = context.applicationContext
-        val s = supplier ?: EmailSupplier({ c.resources }, { runCatching { store(c).accounts() }.getOrDefault(emptyList()) }).also { supplier = it }
+        val s = supplier ?: EmailSupplier({ c.resources }, { runCatching { store(c).accounts() }.getOrDefault(emptyList()) }).also {
+            supplier = it
+            // The routines or the rules changed: IDLE and the 15-minute work follow at once.
+            FactUse.listen { app -> background(Runnable { syncInstant(app); runCatching { io.github.excusemi.pulsesquared.routine.live.RoutineWorker.update(app) } }) }
+        }
         ProviderRegistry.app.register(s)
         // Each account is a way to send for "Send a message", with its own address and app password.
         // Without an account, "Email" is still a choice: the step then offers to add one.
@@ -67,8 +71,12 @@ object EmailRunner {
         }
     }
 
-    /** Whether the 15-minute work has an account to poll. */
-    fun pollWanted(context: Context): Boolean = runCatching { store(context).accounts().isNotEmpty() }.getOrDefault(false)
+    /** Whether the 15-minute work has an account to poll: one that something waits for ([wanted]). */
+    fun pollWanted(context: Context): Boolean = runCatching { store(context).accounts().any { wanted(context.applicationContext, it) } }.getOrDefault(false)
+
+    /** Whether [a] is read at all: a routine that is on waits for its mail, or a rule uses its fact. */
+    private fun wanted(c: Context, a: EmailAccount): Boolean =
+        routineWants(c, a.id) || (a.rules.any { it.kind == RuleKind.SENDERS } && factUsed(c, EmailSupplier.factKey(a.id)))
 
     internal fun resetForTest() {
         running.values.forEach { it.second.stop() }
@@ -134,12 +142,12 @@ object EmailRunner {
     /** The accounts whose IDLE runs now (tests, Remote help). */
     fun idling(): Set<String> = running.keys.toSet()
 
-    /** Starts IDLE for each instant account while a service runs, stops the others (and changed ones). */
+    /** Starts IDLE for each instant account that something waits for while a service runs, stops the others (and changed ones). */
     @Synchronized
     fun syncInstant(context: Context) {
         val c = context.applicationContext
         val want = if (holders.isEmpty()) emptyMap() else runCatching { store(c).accounts() }.getOrDefault(emptyList())
-            .filter { it.instant && EmailPoller.invalid(it) == null }.associateBy { it.id }
+            .filter { it.instant && EmailPoller.invalid(it) == null && wanted(c, it) }.associateBy { it.id }
         for ((id, run) in running.toMap()) if (want[id] != run.first) {
             run.second.stop()
             running.remove(id)

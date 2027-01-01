@@ -126,6 +126,8 @@ object AppDataFiles {
             io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(context.applicationContext).save(routines.read)
             runCatching { io.github.excusemi.pulsesquared.routine.live.LiveRoutines.replan("data import") }
         }
+        // A file of an older version: its alerts as they are now (the routines' at the save above).
+        runCatching { io.github.excusemi.pulsesquared.notifications.SavedAlerts.run(context) }.getOrNull()?.let { AppLog.log(LogSource.App, it) }
         // The watch settings routines, the face's and the automatic rules came with the settings.
         runCatching { io.github.excusemi.pulsesquared.routines.WhileRunner.restored(context) }
             .onFailure { AppLog.log(LogSource.App, "Data import: the watch settings routines not started (${it.javaClass.simpleName})") }

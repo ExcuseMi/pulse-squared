@@ -32,6 +32,15 @@ class TimerQuickTest {
     private fun smart(timer: Int, connected: Boolean = true) =
         CategoryUi(SettingsCatalog.ALARMS, SaverState(shown = mapOf("countdown_timer" to timer)), TestCaps.H5600_PLAIN, connected = connected)
 
+    /** The minutes wheel goes to 60: the full hour has no seconds; below it the seconds stay. */
+    @Test fun theFullHourHasNoSeconds() {
+        assertEquals(3600, timerWithMinutes(59 * 60 + 30, 60))
+        assertEquals(12 * 60 + 30, timerWithMinutes(59 * 60 + 30, 12))
+        assertEquals(59 * 60, timerWithMinutes(3600, 59))
+        assertEquals(true, 3600 in org.avmedia.gshockapi.io.CountdownTimerCodec.RANGE)
+        assertEquals(false, 3601 in org.avmedia.gshockapi.io.CountdownTimerCodec.RANGE)
+    }
+
     @Test fun tenMinutesWrites600() {
         val writes = mutableListOf<Pair<String, Any>>()
         rule.setContent { TimerGroup(smart(300)) { id, v -> writes += id to v } }

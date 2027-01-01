@@ -45,6 +45,8 @@ class RoutineLastRunScreenshotTest : ScreenshotTest() {
         toBottom()
         composeRule.onNodeWithText("Anders: Geluid per gebeurtenis, Trillen per gebeurtenis").assertExists()
         composeRule.onAllNodesWithText("notification_", substring = true).assertCountEquals(0)
-        composeRule.onAllNodesWithText("2026", substring = true).assertCountEquals(0)
+        // The log's raw date ("2026-12-31") never shows; a day of last year may be named with its year.
+        val year = java.time.Instant.ofEpochMilli(at).atZone(java.time.ZoneId.systemDefault()).year
+        composeRule.onAllNodesWithText("$year-", substring = true).assertCountEquals(0)
     }
 }

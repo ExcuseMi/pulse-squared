@@ -117,7 +117,7 @@ object WatchModes {
     suspend fun read(context: Context, access: WatchSettingsAccess): List<Int>? {
         val address = address()
         val key = watchKey()
-        val r = context.appEntry().repository().onWatch(address) { runCatching { access.driverGet(Keys.WATCH_MODES) }.getOrNull() }
+        val r = context.appEntry().repository().onWatchForPage(address) { runCatching { access.driverGet(Keys.WATCH_MODES) }.getOrNull() }
         val list = (r as? DriverResult.Ok)?.value
         if (list == null) {
             log("Watch widgets: not read (${(r as? DriverResult.Failed)?.message ?: "no answer"}) [$key]")
@@ -145,7 +145,7 @@ object WatchModes {
             return WriteOutcome.Waiting
         }
         log("Watch widgets: writing ${WatchModesCodec.describe(list)} [$key]")
-        val r = context.appEntry().repository().onWatch(address()) {
+        val r = context.appEntry().repository().onWatchForPage(address()) {
             runCatching { access.driverSet(Keys.WATCH_MODES, list) }.getOrElse { DriverResult.Failed(Keys.WATCH_MODES.id, it.message ?: it.javaClass.simpleName) }
         } ?: DriverResult.Failed(Keys.WATCH_MODES.id, SettingReasons.NO_ANSWER_UNCHANGED)
         val out = when (r) {

@@ -24,6 +24,20 @@ class ForwardGuardTest {
         assertEquals(listOf(a, b), g.take("k", listOf(a, b), 1, 700L, update = true))
     }
 
+    /** Both are one alert on the watch: their strength, not a count, says which is more. */
+    @Test fun aRingAfterABuzzRingsAndABuzzAfterARingSendsNothingMore() {
+        val p = io.github.excusemi.pulsesquared.notifications.BuzzPattern.DEFAULTS.associate { it.id to it.strength }
+        assertEquals(listOf("list", "normal", "ring"), p.entries.sortedBy { it.value }.map { it.key })
+        assertEquals(3, p.values.toSet().size)
+        for (later in listOf(0L, 500L)) {
+            val g = ForwardGuard()
+            assertEquals(listOf(a), g.take("k", listOf(a), p.getValue("normal"), 0L, update = false))
+            assertEquals("buzz, then ring $later ms after", listOf(a), g.take("k", listOf(a), p.getValue("ring"), later, update = false))
+            assertEquals("ring, then buzz $later ms after", emptyList<String>(), g.take("k", listOf(a), p.getValue("normal"), later, update = false))
+            assertEquals(emptyList<String>(), g.take("k", listOf(a), p.getValue("list"), later, update = false))
+        }
+    }
+
     @Test fun aSecondCallUnderTheSameKeyForwardsOnceTheFirstEnded() {
         val g = ForwardGuard()
         val key = "0|com.example.dialer|7|null|10"

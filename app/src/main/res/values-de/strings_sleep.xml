@@ -49,24 +49,30 @@
  <string name="sleep_window_title">Schlafaufzeichnungszeit</string>
  <string name="sleep_window_work">Schlafzeit</string>
  <string name="sleep_window_note">Die Uhr beginnt mit der Aufzeichnung am Anfang dieses Zeitraums. Eine Nacht kann über das Ende hinausgehen.</string>
- <string name="sleep_auto_window">Zeitraum automatisch festlegen</string>
- <string name="sleep_auto_window_sub">Richtet sich nach deinen Nächten, freien Tagen und Alarmen</string>
- <plurals name="sleep_auto_window_status">
- <item quantity="one">Automatisch aus deiner letzten %1$d Nacht festgelegt: eingeschlafen ca. %2$s, auf ca. %3$s</item>
- <item quantity="other">Automatisch aus deinen letzten %1$d Nächten festgelegt: eingeschlafen ca. %2$s, auf ca. %3$s</item>
+ <string name="sleep_auto_window">Meine Nächte automatisch erfassen</string>
+ <string name="sleep_auto_window_sub">Die Uhr zeichnet bis zu 12 Stunden rund um deinen üblichen Schlaf auf</string>
+ <string name="sleep_auto_hours_full">Beginnt früh, damit eine frühe Nacht nicht verpasst wird: Die Uhr zeichnet von %1$s bis %2$s auf, 12 Stunden rund um deinen üblichen Schlaf.</string>
+ <string name="sleep_auto_hours_short">Beginnt früh, damit eine frühe Nacht nicht verpasst wird: Die Uhr zeichnet von %1$s bis %2$s auf, %3$s. Nicht die vollen 12 Stunden: Wenn der Herzfrequenzsensor nicht immer an ist oder Benachrichtigungen nachts stumm sind, würde mehr Akku kosten oder Benachrichtigungen am Abend stummschalten.</string>
+ <string name="sleep_auto_own_night">Für die App beginnt deine Nacht um %1$s.</string>
+ <string name="sleep_auto_moved_first">Festgelegt am %1$s.</string>
+ <string name="sleep_auto_moved_rhythm">Zuletzt verschoben am %1$s: Deine üblichen Schlafzeiten haben sich verschoben.</string>
+ <string name="sleep_auto_moved_alarm">Zuletzt verschoben am %1$s: Dein Alarm lag nach dem Ende.</string>
+ <string name="sleep_auto_moved_alarm_over">Zuletzt verschoben am %1$s: zurück nach dem Alarm.</string>
+ <string name="sleep_auto_moved_length">Zuletzt verschoben am %1$s: Die Einstellung für Herzfrequenz oder stumme Benachrichtigungen wurde geändert.</string>
+ <plurals name="sleep_auto_span_h">
+ <item quantity="one">%1$d Stunde</item>
+ <item quantity="other">%1$d Stunden</item>
  </plurals>
- <string name="sleep_auto_window_tonight_work">Heute Nacht: vor einem Arbeitstag.</string>
- <string name="sleep_auto_window_tonight_free">Heute Nacht: vor einem freien Tag.</string>
- <plurals name="sleep_auto_window_status_kind">
- <item quantity="one">Aus deiner letzten %1$d Nacht derselben Art festgelegt: eingeschlafen ca. %2$s, auf ca. %3$s</item>
- <item quantity="other">Aus deinen letzten %1$d Nächten derselben Art festgelegt: eingeschlafen ca. %2$s, auf ca. %3$s</item>
- </plurals>
- <string name="sleep_auto_window_alarm">Der Zeitraum endet nach deinem Alarm um %1$s.</string>
- <string name="sleep_auto_window_row">Automatisch festgelegt</string>
- <string name="sleep_auto_window_row_kept">Automatisch festgelegt. Der Plan für heute Nacht ist %1$s und passt ausreichend: Die Uhr behält ihren Zeitplan bei.</string>
- <string name="sleep_auto_window_row_not_on_watch">Automatisch festgelegt. Geplant %1$s, noch nicht auf der Uhr.</string>
- <string name="sleep_auto_window_row_not_read">Automatisch festgelegt. Geplant, noch nicht von der Uhr gelesen.</string>
+ <string name="sleep_auto_span_h_min">%1$d Std. %2$d Min.</string>
+ <string name="sleep_auto_pending_hours">Neue Aufzeichnungszeiten: %1$s bis %2$s.</string>
+ <string name="sleep_auto_pending_usual">Deine üblichen Zeiten: %1$s und %2$s.</string>
+ <string name="sleep_auto_pending_after">Sie gehen nach %1$s auf die Uhr, wenn sie verbunden ist.</string>
+ <string name="sleep_auto_pending_connect">Sie gehen auf die Uhr, sobald sie verbunden ist.</string>
+ <string name="sleep_auto_pending_read">Sie gehen auf die Uhr, sobald dein Schlaf von ihr gelesen ist.</string>
  <string name="sleep_auto_window_waiting">Wartet auf einen Nachmittag mit mindestens 3 erfassten Nächten</string>
+ <string name="sleep_auto_window_next">Der Zeitraum wird nach %1$s festgelegt, wenn die Uhr verbunden ist.</string>
+ <string name="sleep_auto_window_until_read">Der Zeitraum wird festgelegt, sobald dein Schlaf von der Uhr gelesen ist.</string>
+ <string name="sleep_auto_window_on_connect">Der Zeitraum wird festgelegt, sobald die Uhr verbunden ist.</string>
  <string name="sleep_hrv_per_night">Herzfrequenzvariabilität pro Nacht</string>
  <string name="sleep_hrv_status_within">Letzte 7 Nächte: innerhalb deines Normalbereichs</string>
  <string name="sleep_hrv_status_below">Letzte 7 Nächte: unter deinem Normalbereich</string>
@@ -101,4 +107,8 @@
  <item quantity="one">Minuten vom Alarm bis zum Herumlaufen, am letzten %1$d Alarmmorgen</item>
  <item quantity="other">Minuten vom Alarm bis zum Herumlaufen, an den letzten %1$d Alarmmorgen</item>
  </plurals>
+ <string name="sleep_nights_how_long">Wie lange</string>
+ <string name="sleep_nights_when">Wann</string>
+ <string name="sleep_when_no_night">Keine Nacht aufgezeichnet</string>
+ <string name="sleep_when_usual">Die Linien: Du schläfst meist gegen %1$s ein und wachst gegen %2$s auf.</string>
 </resources>

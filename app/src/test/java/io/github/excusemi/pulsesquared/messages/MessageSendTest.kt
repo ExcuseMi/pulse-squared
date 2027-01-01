@@ -90,7 +90,7 @@ class MessageSendTest {
         assertTrue(lines.last().endsWith("; watch not told (not sent)"))
         // An older step's switch that is off reads as the choice None.
         assertEquals(io.github.excusemi.pulsesquared.notifications.BuzzPattern.NONE, MessageStep.shown(quiet)[MessageStep.SENT_PATTERN])
-        assertEquals(io.github.excusemi.pulsesquared.notifications.BuzzPattern.IMPORTANT, MessageStep.shown(quiet)[MessageStep.FAILED_PATTERN])
+        assertEquals(io.github.excusemi.pulsesquared.notifications.BuzzPattern.NORMAL, MessageStep.shown(quiet)[MessageStep.FAILED_PATTERN])
     }
 
     @Test fun nonePatternKeepsTheWatchOutAndAPickedPatternTellsIt() = runBlocking {
@@ -100,10 +100,10 @@ class MessageSendTest {
         assertTrue(buzzes.isEmpty())
         assertTrue(lines.last().endsWith("; watch not told (sent)"))
         // Picking a pattern drops an older switch that was off: told again.
-        val told = MessageStep.choose(params + (MessageStep.TELL_SENT to "false"), MessageStep.SENT_PATTERN, io.github.excusemi.pulsesquared.notifications.BuzzPattern.URGENT)
+        val told = MessageStep.choose(params + (MessageStep.TELL_SENT to "false"), MessageStep.SENT_PATTERN, io.github.excusemi.pulsesquared.notifications.BuzzPattern.RING)
         assertFalse(MessageStep.TELL_SENT in told)
         assertTrue(MessageStep.tells(told, true))
-        assertEquals(io.github.excusemi.pulsesquared.notifications.BuzzPattern.URGENT, MessageStep.patternOf(told, true))
+        assertEquals(io.github.excusemi.pulsesquared.notifications.BuzzPattern.RING, MessageStep.patternOf(told, true))
         // A failure with None: not told either.
         ch.result = SendResult.Failed(SendFailure.AUTH, "AUTH 535 5.7.8")
         send.run(MessageStep.choose(quiet, MessageStep.FAILED_PATTERN, none), "Watch button")

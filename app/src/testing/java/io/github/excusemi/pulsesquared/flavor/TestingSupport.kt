@@ -26,6 +26,8 @@ object TestingSupport : SupportTools {
         org.avmedia.gshockapi.casio.NotificationFrameLog.on = true
         // Automatic log upload (off by default): the 30 minute job, and an upload soon after errors and the crash before.
         LogUpload.start(app, crashedBefore)
+        // What Remote help set for the settings reads' connection interval (off by default).
+        io.github.excusemi.pulsesquared.remotehelp.RemoteReadSpeed.install(app)
         // Remote help (off by default): asks the upload's server for signed commands every 5 minutes.
         RemoteHelp.start(app)
     }

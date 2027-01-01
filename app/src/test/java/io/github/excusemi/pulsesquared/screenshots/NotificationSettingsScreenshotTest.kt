@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
@@ -30,8 +32,11 @@ import io.github.excusemi.pulsesquared.catalog.TestCaps
 import io.github.excusemi.pulsesquared.conditions.WatchSound
 import io.github.excusemi.pulsesquared.ui.catalog.CategoryUi
 import io.github.excusemi.pulsesquared.ui.patterns.BuzzPatternsContent
+import io.github.excusemi.pulsesquared.ui.watchhealth.NOTIFICATION_TEXT
+import io.github.excusemi.pulsesquared.ui.watchhealth.NOTIFICATION_TEXT_IDS
 import io.github.excusemi.pulsesquared.ui.watchhealth.NotificationSettingsContent
 import io.github.excusemi.pulsesquared.ui.watchhealth.NotificationSettingsUi
+import io.github.excusemi.pulsesquared.ui.watchhealth.NotificationTextGroup
 import io.github.excusemi.pulsesquared.ui.watchhealth.PhoneEventAlerts
 import org.avmedia.gshockapi.io.NotificationSoundCodec
 import org.junit.Assert.assertEquals
@@ -39,17 +44,18 @@ import org.junit.Test
 import org.robolectric.annotation.Config
 
 /**
- * Watch sound and vibration: the groups (Alerts, Quiet, Notification text, Other sounds), the modes shown per event,
- * Watch alerts off, a watch without vibration, an event's dialog; and Alert patterns' "How the watch alerts".
+ * Watch sound and vibration: the groups (Alerts, Quiet, Other sounds), the modes shown per event,
+ * Watch alerts off, a watch without vibration, an event's dialog; and Alerts' "How the watch alerts" and "Notification text".
  */
 class NotificationSettingsScreenshotTest : ScreenshotTest() {
     private val words = listOf("off", "custom_per_event", "on")
-    private fun cat(mode: Int, vibration: Int = mode) = CategoryUi(SettingsCatalog.NOTIFICATIONS,
-        SaverState(shown = mapOf("notification_sound_mode" to words[mode], "notification_vibration_mode" to words[vibration], "notification_pattern" to "pattern_b",
+    private fun cat(mode: Int, vibration: Int = mode, popUp: String? = "simple") = CategoryUi(SettingsCatalog.NOTIFICATIONS,
+        SaverState(shown = listOfNotNull(popUp?.let { "notification_popup_size" to it }).toMap() + mapOf("notification_sound_mode" to words[mode], "notification_vibration_mode" to words[vibration], "notification_pattern" to "pattern_b",
             "notification_language" to "left_to_right", "notification_off_at_night" to "except_night", "button_tone" to true, "button_vibration" to false, "hourly_signal" to true)),
         TestCaps.H5600_PLAIN, connected = true)
     /** Other notifications without sound (0x7FFD), calls with sound. */
-    private fun ui(mode: Int, vibration: Int = mode) = NotificationSettingsUi(sounds = NotificationSoundCodec.Setting(mode, vibration, 0x7FFD, 0x4002, 2))
+    private fun ui(mode: Int, vibration: Int = mode) =
+        NotificationSettingsUi(sounds = NotificationSoundCodec.Setting(mode, vibration, 0x7FFD, 0x4002, 2))
     // Going quiet is the routine "Watch sound"; the hourly signal offers one.
     private val quiet = io.github.excusemi.pulsesquared.routines.RoutineFixtures.soundRoutine(WatchSound.DEFAULT_RULES,
         mapOf("notification_sound_mode" to "on", "notification_vibration_mode" to "on"), "Watch sound")
@@ -118,10 +124,17 @@ class NotificationSettingsScreenshotTest : ScreenshotTest() {
     @Test fun noVibrationDialog() = assertEquals(listOf(Triple(4, false, null)), dialog("notification_settings_choice_no_vibration", "Off", canVibrate = false))
 
     // Alert patterns with "How the watch alerts".
-    @Composable private fun Patterns(canVibrate: Boolean = true, mode: Int = NotificationSoundCodec.CUSTOM, onEvent: (Int, Boolean?, Boolean?) -> Unit = { _, _, _ -> }) =
+    /** The group's own category, with the values of a watch that has both ([popUp] null: an answer without the pop-up size). */
+    private fun text(popUp: String? = "simple") = CategoryUi(NOTIFICATION_TEXT,
+        SaverState(shown = mapOf("notification_language" to "left_to_right") + listOfNotNull(popUp?.let { "notification_popup_size" to it })),
+        TestCaps.H5600_PLAIN, connected = true)
+
+    @Composable private fun Patterns(canVibrate: Boolean = true, mode: Int = NotificationSoundCodec.CUSTOM, text: CategoryUi = text(),
+        onText: (String, Any) -> Unit = { _, _ -> }, onEvent: (Int, Boolean?, Boolean?) -> Unit = { _, _, _ -> }) =
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
-            BuzzPatternsContent(io.github.excusemi.pulsesquared.notifications.BuzzPattern.DEFAULTS) {
+            BuzzPatternsContent(io.github.excusemi.pulsesquared.notifications.DndChoice.ALWAYS) {
                 PhoneEventAlerts(ui(mode), onEvent, canVibrate = canVibrate)
+                NotificationTextGroup(text, onText)
             }
         }
 
@@ -165,6 +178,88 @@ class NotificationSettingsScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithText("Off").assertDoesNotExist()
         composeRule.onAllNodesWithText("Sound and vibration").onLast().performClick()
         assertEquals(listOf(Triple(1, true, true)), sent)
+    }
+
+    // Notification text, between "How the watch alerts" and "Try on the watch".
+    private val popUpRow get() = composeRule.onNodeWithTag("setting:" + settingTitle("notification_popup_size"))
+    private val toTry: () -> Unit = { composeRule.onNodeWithText(str(R.string.bz_try_away)).performScrollTo(); Unit }
+    private val openPopUp: () -> Unit = {
+        popUpRow.performScrollTo()
+        popUpRow.performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+    }
+    @Test fun textGroup() = snapBoth("buzz_patterns_text", before = toTry) { Patterns() }
+    @Test @Config(qualifiers = "+nl") fun textGroupDutch() = snapBoth("buzz_patterns_text_nl", before = toTry) { Patterns() }
+    private fun popUpDialog(name: String) {
+        composeRule.setContent { ThemedFrame(false) { Patterns() } }
+        openPopUp()
+        captureScreenRoboImage("build/outputs/roborazzi/$name.png")
+        composeRule.onNodeWithText(str(R.string.catalog_line_notification_popup_size_full)).assertExists()
+        composeRule.onNodeWithText(str(R.string.catalog_line_notification_popup_size_simple)).assertExists()
+    }
+    @Test fun popUpChoices() = popUpDialog("buzz_patterns_popup_choice_light")
+    @Test @Config(qualifiers = "+nl") fun popUpChoicesDutch() = popUpDialog("buzz_patterns_popup_choice_light_nl")
+
+    @Test fun theTextGroupStandsBetweenHowTheWatchAlertsAndTry() {
+        composeRule.setContent { Patterns() }
+        fun top(id: Int) = composeRule.onNodeWithText(str(id), ignoreCase = true).fetchSemanticsNode().positionInRoot.y
+        val tops = listOf(R.string.notify_group_how, R.string.notify_group_text, R.string.bz_try).map(::top)
+        assertEquals(tops.sorted(), tops)
+    }
+
+    /** Picking Full sends the setting's id and value; nothing is sent by showing the page. */
+    @Test fun pickingFullSendsIt() {
+        val sent = mutableListOf<Pair<String, Any>>()
+        composeRule.setContent { Patterns(onText = { id, v -> sent += id to v }) }
+        openPopUp()
+        assertEquals(emptyList<Pair<String, Any>>(), sent)
+        composeRule.onAllNodesWithText(str(R.string.catalog_opt_notification_popup_size_full)).onLast().performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf<Pair<String, Any>>("notification_popup_size" to "full"), sent)
+    }
+
+    /** A watch whose answer has no pop-up size: no row; the text direction stays. */
+    @Test fun anAnswerWithoutThePopUpSizeHidesTheRow() {
+        composeRule.setContent { Patterns(text = text(popUp = null)) }
+        popUpRow.assertDoesNotExist()
+        composeRule.onNodeWithText(settingTitle("notification_language")).assertExists()
+    }
+
+    private fun waiting() = text("full").let { it.copy(saver = it.saver.copy(waiting = setOf("notification_popup_size"))) }
+
+    /** A change the watch has not taken yet says so, between the row and the try buttons; only the setting that waits. */
+    @Test fun aWaitingPopUpSizeSaysSo() {
+        var ui by androidx.compose.runtime.mutableStateOf(waiting())
+        composeRule.setContent { Patterns(text = ui) }
+        val line = composeRule.onNodeWithText(str(R.string.write_waiting_what, settingTitle("notification_popup_size")))
+        fun top(n: androidx.compose.ui.test.SemanticsNodeInteraction) = n.fetchSemanticsNode().positionInRoot.y
+        val tops = listOf(top(popUpRow), top(line), top(composeRule.onNodeWithText(str(R.string.bz_try), ignoreCase = true)))
+        assertEquals(tops.sorted(), tops)
+        ui = text("full")
+        composeRule.waitForIdle()
+        line.assertDoesNotExist()
+    }
+    @Test fun textGroupWaiting() = snapBoth("buzz_patterns_text_waiting", before = toTry) { Patterns(text = waiting()) }
+    @Test @Config(qualifiers = "+nl") fun textGroupWaitingDutch() = snapBoth("buzz_patterns_text_waiting_nl", before = toTry) { Patterns(text = waiting()) }
+
+    @Test fun aWatchWithoutTheSettingsHasNoTextGroup() {
+        composeRule.setContent { NotificationTextGroup(text().copy(capabilities = TestCaps.of("GMW-B5000"))) }
+        composeRule.onNodeWithText(str(R.string.notify_group_text), ignoreCase = true).assertDoesNotExist()
+    }
+
+    /** Never read, the watch away: the group says so, no row with a value the watch never gave. */
+    @Test fun withoutValuesTheTextGroupSaysToConnect() {
+        composeRule.setContent { NotificationTextGroup(CategoryUi(NOTIFICATION_TEXT, capabilities = TestCaps.H5600_PLAIN, read = true)) }
+        composeRule.onNodeWithText(str(R.string.notify_group_text), ignoreCase = true).assertExists()
+        composeRule.onNodeWithText(str(R.string.load_connect_settings)).assertExists()
+        composeRule.onNodeWithText(settingTitle("notification_language")).assertDoesNotExist()
+    }
+
+    /** The whole category, as Watch sound and vibration reads it: the two rows are not on that page. */
+    @Test fun watchSoundHasNoTextGroup() {
+        composeRule.setContent { Screen(NotificationSoundCodec.CUSTOM) }
+        composeRule.onNodeWithText(str(R.string.notify_group_text), ignoreCase = true).assertDoesNotExist()
+        for (id in NOTIFICATION_TEXT_IDS) composeRule.onNodeWithText(settingTitle(id)).assertDoesNotExist()
     }
 
     /** emu476: with the watch's value not read the group was just gone; it says why in its place. */

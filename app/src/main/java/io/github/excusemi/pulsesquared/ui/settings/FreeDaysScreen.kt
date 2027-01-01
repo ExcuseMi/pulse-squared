@@ -177,8 +177,8 @@ fun WeekendCard(weekend: WeekendWindow, is24h: Boolean, onChange: (WeekendWindow
     fun day(d: DayOfWeek) = d.getDisplayName(TextStyle.SHORT, locale).replace(".", "")
     fun time(minute: Int) = ClockText.time(minute / 60, minute % 60, is24h, locale)
     fun pickTime(minute: Int, set: (Int) -> Unit) =
-        android.app.TimePickerDialog(context, { _, h, m -> set(h * 60 + m) }, minute / 60, minute % 60, is24h).show()
-    val days = io.github.excusemi.pulsesquared.i18n.WeekDays.of(io.github.excusemi.pulsesquared.i18n.WeekDays.firstDay)
+        android.app.TimePickerDialog(io.github.excusemi.pulsesquared.ui.design.dialogContext(context), { _, h, m -> set(h * 60 + m) }, minute / 60, minute % 60, is24h).show()
+    val days = io.github.excusemi.pulsesquared.i18n.WeekDays.ALL
     GroupCard(note = stringResource(R.string.freedays_weekend_note), rows = buildList {
         add {
             SwListRow(weekendWords(weekend, is24h), subtitle = stringResource(R.string.freedays_tap_to_change), onClick = { editing = !editing }, modifier = Modifier.testTag("weekend"))

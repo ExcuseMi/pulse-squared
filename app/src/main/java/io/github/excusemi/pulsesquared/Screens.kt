@@ -25,7 +25,7 @@ sealed class Screens(val route: String) {
     data object Connections : Screens("Connections")
     /** Messages: the accounts and the SMS permission of Send a message, from Connections. */
     data object Messages : Screens("Messages")
-    /** Buzz patterns: how the watch buzzes, one list app-wide, from Routines and from every pattern choice. */
+    /** Alerts: how the watch alerts, app-wide, from the Watch tab. */
     data object BuzzPatterns : Screens("BuzzPatterns")
     /** A test notification with every field and an alert pattern, from Routines > What reaches you. */
     data object TestNotification : Screens("TestNotification")

@@ -131,7 +131,7 @@ object RemoteState {
         out.add("wake", part { wakeNow(app) })
         out.add("settings", part(SETTINGS_PART_MS) { settings(app) })
         out.add("plugins", part { plugins(app) })
-        // The alert patterns, app-wide: id, count (0 silent), the pattern during Do Not Disturb; the vibrate-only switch.
+        // How the watch can alert, app-wide: id, count (0 silent), what it plays during Do Not Disturb; the choice for that; the vibrate-only switch.
         out.add("buzzPatterns", part {
             JsonObject().apply {
                 add("list", JsonArray().apply {
@@ -139,6 +139,7 @@ object RemoteState {
                         add(JsonObject().apply { addProperty("id", p.id); addProperty("count", p.count); addProperty("dnd", p.dnd) })
                     }
                 })
+                addProperty("dndChoice", io.github.excusemi.pulsesquared.watch.AppStores.buzzPatterns(app).dnd().key)
                 addProperty("vibrateOnlyInDnd", io.github.excusemi.pulsesquared.watch.AppStores.buzzPatterns(app).vibrateOnlyInDnd())
                 addProperty("dndNow", io.github.excusemi.pulsesquared.notifications.PhoneDnd.mode())
                 // The pattern of the features without a state of their own.
@@ -149,6 +150,15 @@ object RemoteState {
             }
         })
         // The last time sync: its source, round trip, lead, ack, answer age and the worst-case bound (TimeAccuracy).
+        // How each routine's steps alert: the kept ids only.
+        out.add("routineAlerts", part {
+            JsonObject().apply {
+                for (r in io.github.excusemi.pulsesquared.routine.store.RoutineStore.of(app).all.value) add(r.id, JsonArray().apply {
+                    for (s in r.steps) for ((k, v) in s.call.args) if (k in io.github.excusemi.pulsesquared.providers.builtin.automations.AutomationsProvider.PATTERN_FIELDS)
+                        add("${s.call.key} $k ${v.texts.joinToString(",")}")
+                })
+            }
+        })
         out.add("timeSync", part {
             val r = io.github.excusemi.pulsesquared.utils.LocalDataStorage.getLastTimeSync(app)
             JsonObject().apply {

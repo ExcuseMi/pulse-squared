@@ -150,4 +150,10 @@
  <string name="wakeup_watch_text_again">Keine rechtzeitige Antwort, deshalb hat der Alarm erneut gestartet. Antworte auf deinem Telefon.</string>
  <string name="wakeup_watch_text_loud">Das Telefon klingelt. Erledige die Stopp-Aufgabe auf deinem Telefon.</string>
  <string name="wakeup_watch_title_still">Noch im Bett? Am Telefon stoppen</string>
+ <string name="wakeup_watch_ring_alarm">Weckalarm %1$s</string>
+ <string name="wakeup_watch_ring_alarm_short">Weckalarm</string>
+ <string name="wakeup_watch_ring_awake">Bist du wach?</string>
+ <string name="wakeup_watch_ring_still">Noch im Bett?</string>
+ <string name="wakeup_watch_ring_stop">Stopp am Telefon</string>
+ <string name="wakeup_watch_ring_answer">Antwort am Telefon</string>
 </resources>

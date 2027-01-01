@@ -74,14 +74,26 @@ object NtfyRunner {
 
     fun store(context: Context) = storeOf(context.applicationContext)
 
+    /** Whether a routine that is on waits for messages of the subscription [id]; tests replace it. */
+    @Volatile var routineWants: (Context, String) -> Boolean = { c, id ->
+        runCatching { io.github.excusemi.pulsesquared.routine.live.MessageTriggers.wants(c, io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.NTFY, io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.TOPICS, id) }.getOrDefault(false)
+    }
+
+    /** Whether [sub] is polled and streamed: only routines take its messages, so only while one waits for them. */
+    private fun wanted(c: Context, sub: NtfySubscription): Boolean = provider(c).wanted(sub, routineWants(c, sub.id), System.currentTimeMillis() / 1000)
+
     fun install(context: Context) {
         val c = context.applicationContext
-        val s = supplier ?: NtfySupplier({ c.resources }, { runCatching { store(c).subscriptions() }.getOrDefault(emptyList()) }).also { supplier = it }
+        val s = supplier ?: NtfySupplier({ c.resources }, { runCatching { store(c).subscriptions() }.getOrDefault(emptyList()) }).also {
+            supplier = it
+            // The routines changed: the streams and the poll follow at once.
+            io.github.excusemi.pulsesquared.providers.core.FactUse.listen { app -> background(Runnable { syncInstant(app) }) }
+        }
         ProviderRegistry.app.register(s)
     }
 
-    /** Whether the 15-minute work has something to poll. */
-    fun pollWanted(context: Context): Boolean = runCatching { store(context).subscriptions().isNotEmpty() }.getOrDefault(false)
+    /** Whether the 15-minute work has something to poll: a subscription a routine waits for. */
+    fun pollWanted(context: Context): Boolean = runCatching { store(context).subscriptions().any { routineWants(context.applicationContext, it.id) } }.getOrDefault(false)
 
     @Volatile private var cached: NtfyProvider? = null
 
@@ -97,10 +109,10 @@ object NtfyRunner {
         running.clear(); holders.clear(); cached = null; supplier = null
     }
 
-    /** One poll of every subscription. Blocking: not on the main thread. */
+    /** One poll of every subscription a routine waits for. Blocking: not on the main thread. */
     fun poll(context: Context) {
         val c = context.applicationContext
-        runCatching { provider(c).pollAll() }.onFailure { log("ntfy: poll failed (${it.javaClass.simpleName})") }
+        runCatching { provider(c).pollAll { wanted(c, it) } }.onFailure { log("ntfy: poll failed (${it.javaClass.simpleName})") }
     }
 
     /** A service that holds the watch link started ([holder]: its name): the instant streams run while one does. */
@@ -122,11 +134,15 @@ object NtfyRunner {
     /** The subscriptions whose stream runs now (tests, Remote help). */
     fun streaming(): Set<String> = running.keys.toSet()
 
-    /** Starts the stream of each instant subscription while a service runs, stops the others (and changed ones). */
+    /**
+     * Starts the stream of each instant subscription a routine waits for while a service runs, stops the others (and
+     * changed ones).
+     */
     @Synchronized
     fun syncInstant(context: Context) {
         val c = context.applicationContext
-        val want = if (holders.isEmpty()) emptyMap() else runCatching { store(c).subscriptions() }.getOrDefault(emptyList()).filter { it.instant }.associateBy { it.id }
+        val subs = runCatching { store(c).subscriptions().filter { wanted(c, it) } }.getOrDefault(emptyList())
+        val want = if (holders.isEmpty()) emptyMap() else subs.filter { it.instant }.associateBy { it.id }
         for ((id, run) in running.toMap()) if (want[id] != run.first) {
             run.second.stop()
             running.remove(id)

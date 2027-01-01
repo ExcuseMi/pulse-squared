@@ -171,6 +171,7 @@ class SettingQueue(
         val w = watch()
         if (!queues(setting) || w.isBlank()) return write(setting, value)
         val atNight = madeAtNight(w, setting.id)
+        tapped += "$w/${setting.id}"
         if (held(w, setting.id, value, was, atNight = atNight)) return WriteOutcome.Waiting
         if (!connected() || busy()) {
             keep(w, setting.id, value, was, atNight = atNight && connected())
@@ -202,6 +203,7 @@ class SettingQueue(
         val w = watch()
         if (w.isBlank()) return v.write(value)
         val atNight = !auto && madeAtNight(w, id)
+        if (!auto) tapped += "$w/$id"
         if (held(w, id, value, was, auto, atNight)) return WriteOutcome.Waiting
         if (!connected() || busy()) {
             keep(w, id, value, was, auto, atNight && connected())
@@ -302,6 +304,12 @@ class SettingQueue(
     /** " [watch]" for a line, so each line names the watch it is about. */
     private fun tag(watch: String): String = if (watch.isBlank()) "" else " [$watch]"
 
+    /** "watch/id" of the changes the person made in this run of the app: one that waits has the watch looked at sooner ([personWaits]). */
+    private val tapped: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** Whether a change the person made waits for [watch] and is not held for the quiet night. */
+    fun personWaits(watch: String): Boolean = open(watch).any { "$watch/$it" in tapped }
+
     /** [keep] and [drop] read and write the waiting map as one: a change kept at the moment of a drop is not lost. */
     private val waitingLock = Any()
 
@@ -390,6 +398,7 @@ class SettingQueue(
 
     private fun drop(watch: String, id: String) = synchronized(waitingLock) {
         nightHeld.remove("$watch/$id")
+        tapped.remove("$watch/$id")
         val all = of(watch)
         if (id in all) set(watch, all - id)
     }

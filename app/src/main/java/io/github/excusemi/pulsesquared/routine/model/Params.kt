@@ -7,7 +7,7 @@ object Params {
     /** Whether [a] is a value [type] takes. */
     fun valid(type: ParamType, a: Arg): Boolean = when (type) {
         is ParamType.Enum -> if (type.dynamic) a is Arg.Refs && (type.multi || a.v.size <= 1)
-            else a is Arg.Ids && (type.multi || a.v.size <= 1) && a.v.all { id -> type.options.any { it.id == id } }
+            else a is Arg.Ids && (type.multi || a.v.size <= 1) && a.v.all { id -> type.options.any { it.means(id) } }
         is ParamType.Duration -> minutes(a).let { m -> m.isNotEmpty() && (type.multi || m.size == 1) && m.all { it in type.min..type.max } } &&
             a.texts.all { it.trim().toIntOrNull() != null }
         is ParamType.Number -> a is Arg.Scalar && a.v.replace(',', '.').toDoubleOrNull()?.let { it in type.min..type.max } == true

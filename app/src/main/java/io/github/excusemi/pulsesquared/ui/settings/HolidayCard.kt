@@ -136,9 +136,7 @@ fun HolidayCardContent(
     val locale = LocalConfiguration.current.locales[0] ?: java.util.Locale.getDefault()
     fun day(d: LocalDate) = HolidayText.day(d, locale)
     fun pick(from: LocalDate, min: LocalDate? = null, set: (LocalDate) -> Unit) =
-        android.app.DatePickerDialog(context, { _, y, m, d -> set(LocalDate.of(y, m + 1, d)) }, from.year, from.monthValue - 1, from.dayOfMonth).apply {
-            min?.let { datePicker.minDate = it.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }
-        }.show()
+        io.github.excusemi.pulsesquared.ui.design.datePickerDialog(context, from, min, set).show()
     GroupCard(note = notice, rows = buildList {
         add {
             SettingSwitchRow(RowText(stringResource(R.string.holiday_title), holidayWords(holiday, today)), holiday != null) { on ->

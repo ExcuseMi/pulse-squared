@@ -49,24 +49,30 @@
     <string name="sleep_window_title">Uren van de slaapmeting</string>
     <string name="sleep_window_work">Slaapuren</string>
     <string name="sleep_window_note">Het horloge begint te meten aan het begin van deze uren. Een nacht kan na het einde doorlopen.</string>
-    <string name="sleep_auto_window">Uren automatisch instellen</string>
-    <string name="sleep_auto_window_sub">Volgt je nachten, dagen en wekkers</string>
-    <plurals name="sleep_auto_window_status">
-        <item quantity="one">Automatisch ingesteld uit je laatste %1$d nacht: in slaap rond %2$s, op rond %3$s</item>
-        <item quantity="other">Automatisch ingesteld uit je laatste %1$d nachten: in slaap rond %2$s, op rond %3$s</item>
+    <string name="sleep_auto_window">Mijn nachten automatisch volgen</string>
+    <string name="sleep_auto_window_sub">Het horloge meet tot 12 uur rond je gewone slaap</string>
+    <string name="sleep_auto_hours_full">Begint vroeg, zodat een vroege nacht niet gemist wordt: het horloge meet van %1$s tot %2$s, 12 uur rond je gewone slaap.</string>
+    <string name="sleep_auto_hours_short">Begint vroeg, zodat een vroege nacht niet gemist wordt: het horloge meet van %1$s tot %2$s, %3$s. Niet de volle 12 uur: met de hartslagsensor niet altijd aan of meldingen stil in de nacht zou meer batterij kosten of meldingen in de avond dempen.</string>
+    <string name="sleep_auto_own_night">Voor de app begint je nacht om %1$s.</string>
+    <string name="sleep_auto_moved_first">Ingesteld op %1$s.</string>
+    <string name="sleep_auto_moved_rhythm">Laatst verschoven op %1$s: je gewone slaaptijden zijn verschoven.</string>
+    <string name="sleep_auto_moved_alarm">Laatst verschoven op %1$s: je wekker viel na het einde.</string>
+    <string name="sleep_auto_moved_alarm_over">Laatst verschoven op %1$s: terug na de wekker.</string>
+    <string name="sleep_auto_moved_length">Laatst verschoven op %1$s: de instelling voor hartslag of stille meldingen is veranderd.</string>
+    <plurals name="sleep_auto_span_h">
+        <item quantity="one">%1$d uur</item>
+        <item quantity="other">%1$d uur</item>
     </plurals>
-    <string name="sleep_auto_window_tonight_work">Vannacht: voor een werkdag.</string>
-    <string name="sleep_auto_window_tonight_free">Vannacht: voor een vrije dag.</string>
-    <plurals name="sleep_auto_window_status_kind">
-        <item quantity="one">Ingesteld uit je laatste %1$d nacht van dezelfde soort: in slaap rond %2$s, op rond %3$s</item>
-        <item quantity="other">Ingesteld uit je laatste %1$d nachten van dezelfde soort: in slaap rond %2$s, op rond %3$s</item>
-    </plurals>
-    <string name="sleep_auto_window_alarm">De uren eindigen na je wekker van %1$s.</string>
-    <string name="sleep_auto_window_row">Automatisch ingesteld</string>
-    <string name="sleep_auto_window_row_kept">Automatisch ingesteld. Het plan voor vannacht is %1$s, dichtbij genoeg: het horloge houdt zijn tijd.</string>
-    <string name="sleep_auto_window_row_not_on_watch">Automatisch ingesteld. Gepland %1$s, nog niet op het horloge.</string>
-    <string name="sleep_auto_window_row_not_read">Automatisch ingesteld. Gepland, nog niet van het horloge gelezen.</string>
+    <string name="sleep_auto_span_h_min">%1$d u %2$d min</string>
+    <string name="sleep_auto_pending_hours">Nieuwe meeturen: %1$s tot %2$s.</string>
+    <string name="sleep_auto_pending_usual">Je gewone tijden: %1$s en %2$s.</string>
+    <string name="sleep_auto_pending_after">Ze gaan naar het horloge na %1$s, met het horloge verbonden.</string>
+    <string name="sleep_auto_pending_connect">Ze gaan naar het horloge zodra het verbonden is.</string>
+    <string name="sleep_auto_pending_read">Ze gaan naar het horloge zodra je slaap ervan gelezen is.</string>
     <string name="sleep_auto_window_waiting">Wacht op een middag met minstens 3 bekende nachten</string>
+    <string name="sleep_auto_window_next">De uren worden ingesteld na %1$s, met het horloge verbonden.</string>
+    <string name="sleep_auto_window_until_read">De uren worden ingesteld zodra je slaap van het horloge gelezen is.</string>
+    <string name="sleep_auto_window_on_connect">De uren worden ingesteld zodra het horloge verbonden is.</string>
     <string name="sleep_hrv_per_night">Hartslagvariabiliteit per nacht</string>
     <string name="sleep_hrv_status_within">Laatste 7 nachten: binnen je normale bereik</string>
     <string name="sleep_hrv_status_below">Laatste 7 nachten: onder je normale bereik</string>
@@ -100,4 +106,8 @@
         <item quantity="one">Minuten van de wekker tot rondlopen, de laatste %1$d wekkerochtend</item>
         <item quantity="other">Minuten van de wekker tot rondlopen, de laatste %1$d wekkerochtenden</item>
     </plurals>
+    <string name="sleep_nights_how_long">Hoe lang</string>
+    <string name="sleep_nights_when">Wanneer</string>
+    <string name="sleep_when_no_night">Geen nacht gemeten</string>
+    <string name="sleep_when_usual">De lijnen: je valt meestal rond %1$s in slaap en wordt rond %2$s wakker.</string>
 </resources>

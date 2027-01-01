@@ -34,6 +34,8 @@ import io.github.excusemi.pulsesquared.phoneevents.PhonePlaces
 import io.github.excusemi.pulsesquared.phoneevents.Place
 import io.github.excusemi.pulsesquared.plugin.api.PluginStorage
 import io.github.excusemi.pulsesquared.plugin.jsruntime.CalendarStore
+import io.github.excusemi.pulsesquared.plugin.jsruntime.JsRuntimePlugin
+import kotlinx.coroutines.runBlocking
 import io.github.excusemi.pulsesquared.providers.builtin.email.EmailAccount
 import io.github.excusemi.pulsesquared.providers.builtin.email.EmailRunner
 import io.github.excusemi.pulsesquared.providers.builtin.email.EmailState
@@ -81,7 +83,18 @@ class BackupCompletenessTest {
     private val work = Place("area:878f16e8-06a7-400d-8806-17677a7b20de", "Work", 51.20, 4.40, 300)
     private val jwt = "eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJhYmMifQ.c2lnbmF0dXJlLXNpZ25hdHVyZQ"
 
-    @Before fun fresh() { closeDatabases(); wipe() }
+    @Before fun fresh() { closeDatabases(); noPluginListLook(); wipe() }
+
+    /**
+     * The plugin runtime the app started reads the list of official plugins from the network and writes its look when
+     * the answer is in (kv/plugin.jsruntime.catalog.*, files/plugin_catalog): on an emptied phone that is state this
+     * test did not put there. No look starts in this test, and one under way is over before the phone is emptied (the
+     * background check waits its turn behind it).
+     */
+    private fun noPluginListLook() {
+        JsRuntimePlugin.defaultCatalogFetch = null
+        runBlocking { JsRuntimePlugin.checkInBackground(timeoutMs = 10 * 60_000L) }
+    }
     @After fun done() = closeDatabases()
 
     // ---- The way through the backup. A backup of another kind (a full one with a password that carries the secrets)
@@ -269,6 +282,7 @@ class BackupCompletenessTest {
                     nights = listOf(NightRow("2026-11-21", score = 54, totalMin = 388, breathing = 14.3f, stages = "2026-11-21T01:00,deep")),
                     hrSlots = listOf(HrSlotRow("2026-11-20", 540, 72)),
                     spo2 = listOf(Spo2Row("2026-11-20T03:00", "2026-11-20", 97)),
+                    minutes = listOf(io.github.excusemi.pulsesquared.history.DayMinutes.Code("2026-11-20", 540, 0x10)),
                 ))
                 upsert(WorkoutMapper.map(WorkoutTestData.session(), 5L))
                 putRoutePoints(listOf(RoutePointRow(1_764_000_000_000L, 1_764_000_000_000L, 51.05, 3.72, 5f)))

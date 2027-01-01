@@ -96,7 +96,7 @@ class AppRoutineCatalog(builtin: BuiltinRoutines, private val providers: List<Pr
         fun param(f: FieldSpec): ParamSpec {
             val type: ParamType = when {
                 f.id in AutomationsProvider.PATTERN_FIELDS -> if (f.id in AutomationsProvider.NONE_FIELDS)
-                    ParamType.Enum(f.choices.map { Option(it.first, it.second) }) else ParamType.AlertPattern
+                    ParamType.Enum(f.choices.map { Option(it.first, it.second, was = io.github.excusemi.pulsesquared.ui.patterns.PatternText.was(it.first)) }) else ParamType.AlertPattern
                 f.id == AutomationsProvider.F_SETTINGS -> ParamType.WatchSettings
                 f.type == FieldType.TEXT -> ParamType.Text(2000, placeholders = true)
                 f.type == FieldType.NUMBER -> ParamType.Number(-1e9, 1e9)

@@ -254,4 +254,39 @@ class NightGuardTest {
         assertEquals("Heart rate measurement: ", text.removeRange(range))
         assertNull(NightGuard.parse("The watch did not answer"))
     }
+
+    /**
+     * The automatic sleep hours placed the watch's block at 20:00 to 08:00, the usual bedtime minus its margin is
+     * 22:15: the evening from 20:00 is not the app's night (no quiet night, no refusal, no asleep by the night's
+     * looser rules), from 22:15 it is. The watch's own hours stay the wide ones where they are shown.
+     */
+    @Test fun theAppsNightStartsAtTheUsualBedtimeInsideAnEarlyBlock() {
+        NightGuard.install { null }
+        NightGuard.known = { mapOf("night_start" to "20:00", "night_end" to "08:00", "bedtime" to "23:20", "wake_time" to "07:05") }
+        NightGuard.ownNight = { NightGuard.Own(m("20:00"), m("08:00"), m("22:15")) }
+        NightGuard.date = { java.time.LocalDate.of(2026, 12, 3) }
+        assertEquals(listOf(Span(m("22:15"), m("08:00"))), NightGuard.current(watch = "w1"))
+        assertEquals(listOf(Span(m("20:00"), m("08:00"))), NightGuard.watchWindow(watch = "w1"))
+        NightGuard.clock = { LocalTime.of(21, 0) }
+        assertNull("the evening inside the watch's block", NightGuard.holdsNow("w1"))
+        assertNull(NightGuard.refusalNow(listOf("auto_light"), "w1"))
+        // Asleep with the phone more than 3 h before the own night: a nap, as before the block was early.
+        assertFalse(NightGuard.nightTime(java.time.LocalDateTime.of(2026, 12, 3, 19, 0), NightGuard.current(watch = "w1")))
+        NightGuard.clock = { LocalTime.of(22, 15) }
+        assertNotNull(NightGuard.holdsNow("w1"))
+        assertEquals("not changed during the night window 22:15 to 08:00, held until 10:00: it can cost the night's sleep record", NightGuard.refusalNow(listOf("auto_light"), "w1"))
+    }
+
+    /** Only the block itself gives way: hours set by hand, moved by an early night or a block within the 15 min that is not written. */
+    @Test fun onlyTheBlocksOwnHoursStartLater() {
+        val own = NightGuard.Own(m("20:00"), m("08:00"), m("22:15"))
+        fun start(values: Map<String, Any?>) = NightGuard.owned(values, own)["night_start"]
+        assertEquals("22:15", start(mapOf("night_start" to "20:00", "night_end" to "08:00")))
+        assertEquals("less than 15 min off counts as the block", "22:15", start(mapOf("night_start" to "20:10", "night_end" to "07:50")))
+        assertEquals("set by hand", "21:00", start(mapOf("night_start" to "21:00", "night_end" to "08:00")))
+        assertEquals("another end", "20:00", start(mapOf("night_start" to "20:00", "night_end" to "09:00")))
+        assertEquals("the usual times are not the block", "23:20", NightGuard.owned(mapOf("bedtime" to "23:20", "wake_time" to "07:05"), own)["bedtime"])
+        assertEquals("an own night outside the hours changes nothing", "20:00", NightGuard.owned(mapOf("night_start" to "20:00", "night_end" to "08:00"), own.copy(own = m("19:00")))["night_start"])
+        assertEquals(mapOf("night_start" to "20:00"), NightGuard.owned(mapOf("night_start" to "20:00"), null))
+    }
 }

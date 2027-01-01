@@ -34,6 +34,17 @@ class SetupFormatTest {
         assertEquals(RejectWhy.TOO_BIG, (SetupFormat.read("{" + " ".repeat(SetupFormat.MAX_CHARS) + "}", state) as SetupRead.Rejected).why)
     }
 
+    /** A link can sit on any web page: its routines start off whatever it says; a file's are taken as written. */
+    @Test fun aRoutineOfALinkStartsOffAndOneThatSendsOutIsKnown() {
+        val json = """{"pulse_squared_import":2,"routines":[
+            {"name":"Away","on":true,"trigger":{"key":"app:phone/notification"},"steps":[{"key":"app:messages/send"}]},
+            {"name":"Here","on":true,"trigger":{"key":"app:phone/notification"},"steps":[{"key":"app:phone/forward"}]}]}"""
+        fun routines(link: Boolean) = (SetupFormat.read(json, state, link) as SetupRead.Ok).plan.changes.filterIsInstance<SetupChange.RoutineChange>().map { it.routine }
+        assertEquals(listOf(true, true), routines(false).map { it.on })
+        assertEquals(listOf(false, false), routines(true).map { it.on })
+        assertEquals(listOf(true, false), routines(true).map(SetupFormat::sendsOut))
+    }
+
     @Test fun unknownPartsAreNamedAndGoodPartsStillGoIn() {
         val p = plan(""""widgets":[], "watch_settings":[{"name":"Light","settings":["auto_light"],
             "cases":[{"only_when":[{"type":"dark"}],"values":{"auto_light":"on"}}]}]""")

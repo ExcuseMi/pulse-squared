@@ -125,6 +125,7 @@ class GShockRepository @Inject constructor(
     override suspend fun getAlarms(): ArrayList<Alarm> {
         shown()
         val slots = settings.driverGet(Keys.ALARMS) ?: return on().getAlarms()
+        if (slots is DriverResult.Failed) settings.keptBack(*ALARM_CODES)?.let { throw io.github.excusemi.pulsesquared.ui.watchhealth.ReadKeptBack(it) }
         return ArrayList(slots.orThrow().map { Alarm(it.hour, it.minute, it.enabled, it.hourlyChime, it.oneTime) })
     }
 
@@ -148,6 +149,9 @@ class GShockRepository @Inject constructor(
      * Runs [block] as the work of the watch [address]: the repository's calls inside it go to that watch's own link
      * ([link]), and the stores keyed by the running watch are its. Null when it has no link now.
      */
+    /** [onWatch] for a page a person opened: its reads are the page's own ([io.github.excusemi.pulsesquared.utils.PageReads]). */
+    suspend fun <T> onWatchForPage(address: String, block: suspend () -> T): T? = onWatch(address) { io.github.excusemi.pulsesquared.utils.PageReads.page(block) }
+
     suspend fun <T> onWatch(address: String, block: suspend () -> T): T? {
         if (address.isBlank() || api.watch(address) == null) return null
         return kotlinx.coroutines.withContext(io.github.excusemi.pulsesquared.watch.PerWatch.element(address)) { block() }
@@ -271,9 +275,11 @@ class GShockRepository @Inject constructor(
         }
     }
 
-    /** One that alerts and reached the watch is one buzz, for its Battery page (a count, nothing of the text). */
+    /** One that alerts and reached the watch is one buzz, for its Battery page (a count, nothing of the text), and may make it busy a moment. */
     private fun buzzed(out: NotificationSender.Outcome, n: AppNotification, watch: String?) {
-        if (out == NotificationSender.Outcome.SENT && n.alert) io.github.excusemi.pulsesquared.battery.WatchUse.buzzed(watch)
+        if (out != NotificationSender.Outcome.SENT || !n.alert) return
+        io.github.excusemi.pulsesquared.battery.WatchUse.buzzed(watch)
+        watch?.let { runCatching { io.github.excusemi.pulsesquared.catalog.OwnAlerts.shared.messaged(it) } }
     }
 
     /**
@@ -286,6 +292,9 @@ class GShockRepository @Inject constructor(
     }
 
     companion object {
+        /** The alarms' packets (the first alarm, the others), in the order they are read. */
+        private val ALARM_CODES = intArrayOf(0x15, 0x16)
+
         /**
          * The sender's outcome of the driver's notification write; null when the driver did not take it (the library's
          * call then). A failure that is no outcome (the sender threw) is thrown again, as the library's call does.

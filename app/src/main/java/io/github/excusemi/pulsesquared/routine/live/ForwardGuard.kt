@@ -11,16 +11,16 @@ class ForwardGuard {
     private val sent = ConcurrentHashMap<String, Pair<Long, Int>>()
 
     /**
-     * The [targets] (addresses, or [later]) that still take [key] with a pattern of [count] buzzes at [now], marked as
+     * The [targets] (addresses, or [later]) that still take [key] with a pattern of [strength] at [now], marked as
      * sent; an [update] goes to all of them.
      */
     @Synchronized
-    fun take(key: String, targets: List<String>, count: Int, now: Long, update: Boolean): List<String> {
+    fun take(key: String, targets: List<String>, strength: Int, now: Long, update: Boolean): List<String> {
         val fresh = targets.filter { t ->
             val before = sent["$key|${t.uppercase()}"]
-            update || before == null || now - before.first >= WINDOW_MS || before.second < count
+            update || before == null || now - before.first >= WINDOW_MS || before.second < strength
         }
-        fresh.forEach { sent["$key|${it.uppercase()}"] = now to count }
+        fresh.forEach { sent["$key|${it.uppercase()}"] = now to strength }
         sent.entries.removeIf { now - it.value.first > FORGET_MS }
         return fresh
     }

@@ -49,6 +49,10 @@ class ImportDocTest {
         val defs = schema.getAsJsonObject("\$defs")
         fun enum(def: String) = defs.getAsJsonObject(def).getAsJsonObject("properties").getAsJsonObject("type").getAsJsonArray("enum").map { it.asString }.toSet()
         assertEquals(SetupFormat.CONDITIONS.keys, enum("condition"))
+        io.github.excusemi.pulsesquared.notifications.BuzzPattern.BUILT_IN.let { all ->
+            assertEquals(all.toSet() + io.github.excusemi.pulsesquared.notifications.BuzzPattern.OLD, schema.getAsJsonObject("\$defs").getAsJsonObject("pattern").getAsJsonArray("enum").map { it.asString }.toSet())
+            all.forEach { assertTrue("$it on IMPORT.md", doc.contains("`$it`")) }
+        }
         SetupFormat.CONDITIONS.keys.forEach { assertTrue("$it on IMPORT.md", doc.contains("`$it`")) }
         assertFalse("the old watch button part is gone from the page", doc.contains("watch_button"))
     }
@@ -65,6 +69,7 @@ class ImportDocTest {
         private fun check(e: JsonElement, s: JsonObject, at: String, out: MutableList<String>) {
             s.get("\$ref")?.asString?.let { ref -> return check(e, root.getAsJsonObject("\$defs").getAsJsonObject(ref.removePrefix("#/\$defs/")), at, out) }
             s.get("const")?.let { if (it != e) out += "$at: not $it" }
+            s.getAsJsonArray("anyOf")?.let { a -> if (a.none { v -> mutableListOf<String>().also { check(e, v.asJsonObject, at, it) }.isEmpty() }) out += "$at: none of anyOf" }
             s.getAsJsonArray("enum")?.let { if (it.none { v -> v == e }) out += "$at: $e not in $it" }
             s.get("type")?.let { t ->
                 val types = if (t.isJsonArray) t.asJsonArray.map { it.asString } else listOf(t.asString)

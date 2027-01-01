@@ -476,6 +476,7 @@ object AutoFaceRunner {
             hrAt = AutoLightRunner.lastHeartRate(context, caps, now),
             worn = worn,
             stepsAt = readAt,
+            sleepRated = data.h5600?.sleep?.night?.let(FaceFacts::rated),
         ))
     }
 
@@ -631,7 +632,8 @@ object AutoFaceRunner {
     private fun caseWhy(context: Context, plan: FaceDecision, rules: io.github.excusemi.pulsesquared.conditions.ValueRules<Face>, before: Int): String {
         val area = areaName(context, plan, rules, before, forLog = true)
         val bpm = plan.state.hr.takeIf { plan.reason == Reason.HR_HIGH || plan.reason == Reason.HR_BACK }
-        return caseWhyText(context, plan.pick, plan.reason, bpm, area)
+        val time = plan.pick?.value?.let { FaceRules.timeWhy(it, plan.state) }
+        return listOfNotNull(caseWhyText(context, plan.pick, plan.reason, bpm, area), time).joinToString("; ")
     }
 
     /** [caseWhy] from its parts: the reason always in English, whatever the app's language. */

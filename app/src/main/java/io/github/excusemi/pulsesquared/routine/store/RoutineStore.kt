@@ -1,5 +1,6 @@
 package io.github.excusemi.pulsesquared.routine.store
 
+import io.github.excusemi.pulsesquared.notifications.SavedAlerts
 import io.github.excusemi.pulsesquared.routine.model.Routine
 import io.github.excusemi.pulsesquared.routine.model.RoutineJson
 import java.io.File
@@ -11,6 +12,9 @@ import kotlinx.coroutines.flow.StateFlow
  * only settings: what ran and when is in the [RoutineStateDb], which may be deleted at any time without losing one.
  */
 class RoutineStore(internal val file: File) {
+    /** The older alert ids rewritten since the last [takeUpgraded] ([SavedAlerts]). */
+    private var upgraded = SavedAlerts.Count()
+
     private val _all = MutableStateFlow(read())
     val all: StateFlow<List<Routine>> = _all
 
@@ -19,8 +23,31 @@ class RoutineStore(internal val file: File) {
     @Synchronized
     fun save(list: List<Routine>) {
         val distinct = list.distinctBy { it.id }
-        write(RoutineJson.encode(distinct))
-        _all.value = distinct
+        val text = RoutineJson.encode(distinct)
+        // From an older file (an import, a restore): kept as the ids of today.
+        val now = SavedAlerts.routines(text, upgraded)
+        write(now ?: text)
+        _all.value = if (now == null) distinct else RoutineJson.decode(now)
+    }
+
+    /** What the file's older alert ids were, once. */
+    @Synchronized
+    fun takeUpgraded(): SavedAlerts.Count = upgraded.also { upgraded = SavedAlerts.Count() }
+
+    /** The older alert ids in the steps of plugins ([isPattern]: a step's key and param), rewritten; nothing to do writes nothing. */
+    @Synchronized
+    fun upgradePlugins(isPattern: (String, String) -> Boolean): SavedAlerts.Count = SavedAlerts.Count().also { count ->
+        val text = runCatching { file.readText() }.getOrNull() ?: return@also
+        val now = upgrade(text, count, isPattern)
+        if (now != text) _all.value = RoutineJson.decode(now)
+    }
+
+    /** [text] with its older alert ids rewritten, in the file too; [text] when there are none or the file cannot be written. */
+    private fun upgrade(text: String, count: SavedAlerts.Count, isPattern: ((String, String) -> Boolean)? = null): String {
+        val found = SavedAlerts.Count()
+        val now = (if (isPattern == null) SavedAlerts.routines(text, found) else SavedAlerts.routines(text, found, isPattern)) ?: return text
+        return runCatching { check(replace(now)) { "not renamed" }; now }.onSuccess { count.add(found) }
+            .getOrElse { count.failed += "the routines (${it.javaClass.simpleName})"; text }
     }
 
     /** Adds [r] or replaces the one with its id, in place. */
@@ -40,6 +67,7 @@ class RoutineStore(internal val file: File) {
     }
 
     /** Reads the file again (a restore wrote it). */
+    @Synchronized
     fun reload() { _all.value = read() }
 
     /**
@@ -48,7 +76,7 @@ class RoutineStore(internal val file: File) {
      */
     private fun read(): List<Routine> {
         if (!file.exists()) return emptyList()
-        val text = runCatching { file.readText() }.getOrNull()
+        val text = runCatching { file.readText() }.getOrNull()?.let { upgrade(it, upgraded) }
         val list = text?.let(RoutineJson::decode).orEmpty()
         // [RoutineJson.decode] gives none for a file it cannot read; only a file that says it has none is empty.
         if (list.isEmpty() && (text == null || !saysNone(text))) {
@@ -65,11 +93,16 @@ class RoutineStore(internal val file: File) {
     }.getOrDefault(false) || text.isBlank()
 
     private fun write(text: String) {
+        if (!replace(text)) { file.writeText(text); File(file.parentFile, file.name + ".tmp").delete() }
+    }
+
+    /** The whole file at once, or not at all: false when the new one did not take its place. */
+    private fun replace(text: String): Boolean {
         file.parentFile?.mkdirs()
         val tmp = File(file.parentFile, file.name + ".tmp")
         // On the disk before the rename: a power loss leaves the old file or the new one, never an empty one.
         java.io.FileOutputStream(tmp).use { out -> out.write(text.toByteArray(Charsets.UTF_8)); out.fd.sync() }
-        if (!tmp.renameTo(file)) { file.writeText(text); tmp.delete() }
+        return tmp.renameTo(file)
     }
 
     companion object {

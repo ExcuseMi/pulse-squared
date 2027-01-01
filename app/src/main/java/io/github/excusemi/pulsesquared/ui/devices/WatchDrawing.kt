@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -27,7 +28,7 @@ enum class WatchButton { A, B, C, D }
 
 /**
  * The colours of one watch variant. [outline] separates the drawing from the page in both themes; [digits] are the
- * LCD's ink; [button] the side buttons.
+ * LCD's ink; [button] the side buttons; [accent] the bezel's lettering, shown as a plain bar; [frame] the line round the display.
  */
 @Immutable
 data class WatchColors(
@@ -41,20 +42,23 @@ data class WatchColors(
     val outline: Color,
     /** A metal bezel (GM-H5600, a metal-bezel variant): drawn brushed, with a sheen across it. */
     val metalBezel: Boolean = false,
+    val frame: Color = accent,
+    /** The frame line's bends are round ([FrameLine.BEND_ROUND]) rather than just softened. */
+    val roundFrame: Boolean = false,
 ) {
     companion object {
         /** Earth two-tone: sand bezel, darker clay band, lavender accents on the face. The default. */
         val Earth = WatchColors(
             case = Color(0xFF3B332E), bezel = Color(0xFFB59E80), band = Color(0xFF7A6250),
-            dial = Color(0xFFD3D0C4), accent = Color(0xFFB9A3F0), button = Color(0xFF9B968F),
-            digits = Color(0xFF26231F), outline = Color(0xFF4A3D33),
+            dial = Color(0xFF17181A), accent = Color(0xFFB9A3F0), button = Color(0xFF9B968F),
+            digits = Color(0xFFE3E4E0), outline = Color(0xFF4A3D33),
         )
 
-        /** Plain black resin with a grey LCD. */
+        /** Plain black resin with the family's inverted LCD. */
         val Black = WatchColors(
             case = Color(0xFF141416), bezel = Color(0xFF2B2B2F), band = Color(0xFF222225),
-            dial = Color(0xFFB9BDB2), accent = Color(0xFF8C8C94), button = Color(0xFF8E8E92),
-            digits = Color(0xFF1A1B18), outline = Color(0xFF5A5A62),
+            dial = Color(0xFF17181A), accent = Color(0xFF8C8C94), button = Color(0xFF8E8E92),
+            digits = Color(0xFFE3E4E0), outline = Color(0xFF5A5A62),
         )
     }
 }
@@ -117,6 +121,73 @@ internal fun lcdFull(width: Dp): Boolean = width >= 90.dp
 
 /** Height of the lower buttons (C, D) on the 100-unit grid, for drawings that point at them. */
 internal const val LOWER_BUTTON_Y = WatchShapes.LOWER_BUTTON_Y
+
+/**
+ * The line round the display: the box of the face recess drawn in by [INSET] on all four sides, its corners cut and
+ * the bends rounded, so it is the same distance from the bezel everywhere and the same left and right. Measured on the
+ * official pictures: the cut is a fifth of the line's height and the bends are soft ([CUT], [BEND]); on two metal
+ * bezel versions the cut is a little larger and the bends clearly round ([CUT_ROUND], [BEND_ROUND]). [points] puts the
+ * straight sides on whole pixels (an even stroke at every size and density).
+ */
+internal object FrameLine {
+    const val INSET = 3.4f
+    const val WIDTH = 1f
+
+    /** The corner cut and the radius of a bend, as shares of the line's height. */
+    const val CUT = 0.20f
+    const val BEND = 0.05f
+    const val CUT_ROUND = 0.22f
+    const val BEND_ROUND = 0.13f
+
+    /** The box of the face recess ([WatchShapes.BEZEL_INNER]) on the 100-unit grid. */
+    val recess: Rect = box(WatchShapes.BEZEL_INNER)
+
+    /** The box of the LCD window ([WatchShapes.SCREEN]); drawn with round corners of [LCD_CORNER] units, as the pictures show it. */
+    val lcd: Rect = box(WatchShapes.SCREEN)
+    const val LCD_CORNER = 1.8f
+
+    private fun box(pts: FloatArray): Rect {
+        val xs = pts.filterIndexed { i, _ -> i % 2 == 0 }
+        val ys = pts.filterIndexed { i, _ -> i % 2 == 1 }
+        return Rect(xs.min(), ys.min(), xs.max(), ys.max())
+    }
+
+    /** The stroke in pixels at [u] pixels a unit: whole pixels, at least one. */
+    fun stroke(u: Float): Float = maxOf(1f, Math.round(WIDTH * u).toFloat())
+
+    /** The eight corners in pixels (x, y pairs, clockwise from the top left) in a drawing [width] pixels wide. */
+    fun points(u: Float, width: Float, round: Boolean = false): FloatArray {
+        val sw = stroke(u)
+        // The middle of the stroke on a pixel centre (odd width) or a pixel edge (even), so its edges are sharp.
+        fun snap(v: Float) = Math.round(v - sw / 2) + sw / 2
+        val l = snap((recess.left + INSET) * u)
+        val r = width - l
+        val t = snap((recess.top + INSET) * u)
+        val b = snap((recess.bottom - INSET) * u)
+        val c = Math.round((if (round) CUT_ROUND else CUT) * (b - t)).toFloat()
+        return floatArrayOf(l + c, t, r - c, t, r, t + c, r, b - c, r - c, b, l + c, b, l, b - c, l, t + c)
+    }
+
+    /** How far from a corner its bend starts, in pixels: the tangent of a circle of the bend's radius in a 135 degree corner. */
+    fun bend(p: FloatArray, round: Boolean): Float = (if (round) BEND_ROUND else BEND) * (p[9] - p[1]) * 0.4142f
+
+    /** The line as a path in pixels: [points] with each corner rounded over [bend] on both sides. */
+    fun path(u: Float, width: Float, round: Boolean): Path = Path().apply {
+        val p = points(u, width, round)
+        val d = bend(p, round)
+        val n = p.size / 2
+        for (i in 0 until n) {
+            val x = p[2 * i]; val y = p[2 * i + 1]
+            val px = p[2 * ((i + n - 1) % n)]; val py = p[2 * ((i + n - 1) % n) + 1]
+            val nx = p[2 * ((i + 1) % n)]; val ny = p[2 * ((i + 1) % n) + 1]
+            val lp = kotlin.math.hypot(px - x, py - y); val ln = kotlin.math.hypot(nx - x, ny - y)
+            val ix = x + (px - x) / lp * d; val iy = y + (py - y) / lp * d
+            if (i == 0) moveTo(ix, iy) else lineTo(ix, iy)
+            quadraticTo(x, y, x + (nx - x) / ln * d, y + (ny - y) / ln * d)
+        }
+        close()
+    }
+}
 
 /** A closed path through [pts] (x, y pairs on the 100-unit grid). */
 private fun shape(u: Float, pts: FloatArray) = Path().apply {
@@ -198,7 +269,10 @@ private fun DrawScope.drawIcon(c: WatchColors, detail: Detail, highlight: WatchB
     drawPath(case, edge, style = Stroke((if (heavy) 3f else 2.2f) * u, join = StrokeJoin.Round))
     drawPath(outline, edge, style = Stroke((if (heavy) 4.5f else 3f) * u, join = StrokeJoin.Round))
     drawPath(shape(u, WatchShapes.BEZEL_INNER), c.case)
-    drawPath(shape(u, WatchShapes.SCREEN), c.dial)
+    val screen = shape(u, WatchShapes.SCREEN)
+    drawPath(screen, c.dial)
+    // An inverted display is as dark as the face round it: a light edge keeps the window readable.
+    if (c.dial.luminance() < 0.3f) drawPath(screen, lerp(c.dial, c.digits, 0.6f), style = Stroke((if (heavy) 3f else 2.2f) * u, join = StrokeJoin.Round))
 }
 
 /** The illustration: band, case and guards, buttons, plates, face recess with its ring, the empty LCD. */
@@ -239,14 +313,20 @@ private fun DrawScope.drawIllustration(c: WatchColors, highlight: WatchButton?, 
         litFill(p, u, lighter(c.bezel, 0.08f), lighter(c.bezel, 0.4f), darker(c.bezel, 0.25f), 0.8f, 1f)
         drawPath(p, darker(c.bezel, 0.4f), style = Stroke(0.5f * u))
     }
+    // Where the lettering is, a plain bar in its colour.
+    drawRoundRect(c.accent, Offset(37f * u, 17.6f * u), Size(26f * u, 2.2f * u), CornerRadius(0.6f * u))
+    drawRoundRect(c.accent, Offset(35f * u, 78.8f * u), Size(30f * u, 3f * u), CornerRadius(0.6f * u))
 
     // The face: a recess in the bezel (shaded upper-left wall), the face plate with its coloured ring, then the LCD.
     val recess = shape(u, WatchShapes.BEZEL_INNER)
     litFill(recess, u, c.case, lighter(c.case, 0.12f), darker(c.case, 0.5f), 1.2f, 1.6f, inverted = true)
-    val ring = shape(u, WatchShapes.RING)
+    val ring = FrameLine.path(u, size.width, c.roundFrame)
     drawPath(ring, lighter(c.case, 0.05f))
-    drawPath(ring, c.accent, style = Stroke(1f * u, join = StrokeJoin.Round))
-    val screen = shape(u, WatchShapes.SCREEN)
+    drawPath(ring, c.frame, style = Stroke(FrameLine.stroke(u), join = StrokeJoin.Round))
+    val screen = Path().apply {
+        val r = FrameLine.lcd
+        addRoundRect(androidx.compose.ui.geometry.RoundRect(r.left * u, r.top * u, r.right * u, r.bottom * u, CornerRadius(FrameLine.LCD_CORNER * u)))
+    }
     drawPath(screen, darker(c.dial, 0.12f))
     clipPath(screen) { drawPath(screen.moved(u, 0.7f, 0.7f), c.dial) }
     drawPath(screen, lighter(c.dial, 0.25f), style = Stroke(0.7f * u, join = StrokeJoin.Round))

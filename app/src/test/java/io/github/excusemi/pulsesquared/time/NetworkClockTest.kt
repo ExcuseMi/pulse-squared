@@ -56,6 +56,21 @@ class NetworkClockTest {
         assertNull(c.failure)
     }
 
+    /** Review 01-01: an answer far from the phone's clock is not used, however fast it came; the others still are. */
+    @Test fun anAnswerFarFromThePhonesClockIsNotUsed(): Unit = runBlocking {
+        val honest = servers(mapOf("time.google.com" to 40L))
+        val c = clock { host -> if (host == "time.example.org") SntpResult.Ok(phone.trueNow() + 3 * 3_600_000L, phone.mono, 2L) else honest(host) }
+        assertEquals("time.google.com", c.refresh(listOf("time.example.org", "time.google.com"))?.server)
+        val alone = clock { SntpResult.Ok(phone.trueNow() - NetworkClock.FAR_MS - 1_000L, phone.mono, 2L) }
+        assertNull(alone.refresh(listOf("time.example.org")))
+        assertEquals("time.example.org: more than 2 minutes from the phone's clock, not used", alone.failure)
+        assertNull("the phone's clock", alone.now().sample)
+        assertEquals(phone.wall(), alone.now().timeMs)
+        // Just inside the limit it is used: a phone a minute off is set right.
+        val near = clock { SntpResult.Ok(phone.trueNow() + 60_000L, phone.mono, 2L) }
+        assertNotNull(near.refresh(listOf("time.example.org")))
+    }
+
     @Test fun aServerThatFailsOrIsSlowIsLeftOut(): Unit = runBlocking {
         val c = clock(servers(mapOf("time.cloudflare.com" to 9L, "time.google.com" to null, "pool.ntp.org" to 60L), waitMs = mapOf("time.cloudflare.com" to 5_000L)))
         val started = System.currentTimeMillis()

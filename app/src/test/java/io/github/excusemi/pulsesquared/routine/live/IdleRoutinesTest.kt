@@ -123,6 +123,9 @@ class IdleRoutinesTest {
     private val fired = java.util.concurrent.CopyOnWriteArrayList<String>()
     private val realFire = HealthRunner.fire
 
+    /** Done once the hub started the plugins. */
+    @Volatile private var hubReady = CompletableDeferred(Unit)
+
     private fun reset() {
         LiveRoutines.resetForTest(); WhileRunner.resetForTest(); AutoFaceRunner.resetForTest(); HealthRunner.resetForTest()
         CalendarRuntime.resetForTest(app); LiveContent.resetForTest(); FactUse.resetForTest(); PerWatch.resetForTest()
@@ -136,7 +139,8 @@ class IdleRoutinesTest {
             LocalDataStorage.addDeviceAddress(app, address)
         }
         val hub = mockk<PluginHub>(relaxed = true)
-        every { hub.ready } returns CompletableDeferred(Unit)
+        hubReady = CompletableDeferred(Unit)
+        every { hub.ready } answers { hubReady }
         val entry = mockk<AppEntryPoint>(relaxed = true)
         every { entry.pluginHub() } returns hub
         mockkStatic("io.github.excusemi.pulsesquared.di.AppEntryPointKt")
@@ -413,6 +417,19 @@ class IdleRoutinesTest {
         val key = CalendarFacts.key(id)
         io.github.excusemi.pulsesquared.providers.core.FactStore.app.onChange = { all -> all.filter { it.key == key }.forEach { told += it.value to it.edge } }
         return key
+    }
+
+    /** Review 01-01 routines 1: at a start the calendars open before the plugins run; a feed without theirs is not published. */
+    @Test fun theCalendarFeedWaitsForThePlugins() {
+        hubReady = CompletableDeferred()
+        calendar("7")
+        events = listOf(System.currentTimeMillis().let { CalEvent("e", "7", "Work", "Meeting", it + 3_600_000, it + 7_200_000, false, "", emptyList()) })
+        RoutineStore.of(app).save(listOf(Routine("r3", on = true, trigger = Call(B.CAL_EVENT), steps = chats.steps)))
+        start()
+        assertEquals("no feed while the plugins start", null, memory.feeds()[B.CAL_EVENT])
+        hubReady.complete(Unit)
+        settle()
+        assertEquals(1, io.github.excusemi.pulsesquared.routine.engine.RoutinePlanner.decodeFeed(memory.feeds()[B.CAL_EVENT]).size)
     }
 
     private fun running(id: String) = System.currentTimeMillis().let { CalEvent("e", id, "Work", "Meeting", it - 600_000, it + 3_000_000, false, "", emptyList()) }

@@ -853,6 +853,19 @@ class WatchResetRunnerTest {
     private fun saved() = SmartAlarmStore(AppStores.watchStore(app)).load(w)
     private fun line(text: String) = synchronized(alarmLines) { alarmLines.count { text in it } }
 
+    /** A write of the wake-up alarms asks for the short connection interval at once; a check that finds them as planned does not. */
+    @Test fun aWakeUpAlarmWriteAsksTheShortIntervalAtOnce() {
+        val api = mockk<org.avmedia.gshockapi.WatchApi>(relaxed = true)
+        val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
+        coEvery { api.withShortInterval<Any?>(any(), any()) } coAnswers { asked += firstArg<String>(); secondArg<suspend () -> Any?>().invoke() }
+        every { Watches.acting() } returns api
+        plan(600)
+        assertTrue(asked.toString(), asked.isNotEmpty() && asked.all { it == "wake-up alarm write" })
+        asked.clear()
+        checkAlarms()
+        assertEquals("a check that finds the watch as planned", emptyList<String>(), asked)
+    }
+
     @Test fun afterADayResetTheAlarmsAreBackBeforeTheCardIsAnswered() {
         val want = plan(600)
         factory(); factoryAlarms()

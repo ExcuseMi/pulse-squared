@@ -55,8 +55,14 @@ fun TimerPageContent(ui: CategoryUi, onChange: (String, Any) -> Unit, onBack: ()
 /** "10:00", "0:45": a timer start time in seconds as minutes and seconds. */
 internal fun timerMinSec(seconds: Int): String = "%d:%02d".format(seconds / 60, seconds % 60)
 
+/** The longest start time in minutes: the watch's timer runs up to a full hour. */
+internal const val TIMER_MAX_MIN = 60
+
+/** [seconds] with its minutes set to [minutes]; the full [TIMER_MAX_MIN] has no seconds. */
+internal fun timerWithMinutes(seconds: Int, minutes: Int): Int = if (minutes >= TIMER_MAX_MIN) TIMER_MAX_MIN * 60 else minutes * 60 + seconds % 60
+
 /** The quick start times under the timer's start time, in minutes. */
-internal val TIMER_QUICK_MIN = listOf(1, 3, 5, 10, 15, 30)
+internal val TIMER_QUICK_MIN = listOf(1, 3, 5, 10, 15, 30, 60)
 
 fun timerQuickTag(min: Int) = "alarms-timer-quick:$min"
 
@@ -100,7 +106,7 @@ internal fun TimerGroup(smart: CategoryUi, onChange: (String, Any) -> Unit) {
 
 /**
  * The countdown timer's start time, for any place that sets it: quick start times first (set at once), then two
- * wheels, minutes and seconds (0:01 to 59:59, the watch has no hours), [onSet] a second after both stand still with
+ * wheels, minutes and seconds (0:01 to 59:59 and the full 60:00, the watch has no hours), [onSet] a second after both stand still with
  * no finger on them. [value] in seconds as the watch has it; [confirmed] the value the watch has read back, for the
  * "Set on the watch" line after a change here; [disabledWhy] says why it cannot be set now.
  */
@@ -148,9 +154,10 @@ fun TimerControl(value: Int, enabled: Boolean, modifier: Modifier = Modifier, di
     Column(modifier.fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
         TimerQuickChips(shown, enabled) { v -> picked = null; local = v; liveMin = null; liveSec = null; moveNow?.invoke(v); set(v) }
         androidx.compose.foundation.layout.Row(Modifier.padding(top = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            TimerWheel(60, shown / 60, enabled, stringResource(R.string.timer_wheel_minutes), TIMER_MINUTES_TAG, { movingMin = it },
+            // 0 to 60 minutes: the full 60 is 60:00, whatever the seconds were.
+            TimerWheel(TIMER_MAX_MIN + 1, shown / 60, enabled, stringResource(R.string.timer_wheel_minutes), TIMER_MINUTES_TAG, { movingMin = it },
                 { liveMin = it; moveNow?.invoke(live()) }) { m ->
-                liveMin = m; (m * 60 + shown % 60).let { local = it; picked = it }; moveNow?.invoke(live()) }
+                liveMin = m; timerWithMinutes(shown, m).let { local = it; picked = it; if (m == TIMER_MAX_MIN) liveSec = 0 }; moveNow?.invoke(live()) }
             Text(":", style = MaterialTheme.typography.headlineMedium)
             TimerWheel(60, shown % 60, enabled, stringResource(R.string.timer_wheel_seconds), TIMER_SECONDS_TAG, { movingSec = it },
                 { liveSec = it; moveNow?.invoke(live()) }) { sec ->

@@ -120,7 +120,7 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
             is ParamType.Enum -> if (a is Arg.Refs) or(a.v.map { it.label })
                 else if (t.options.map { it.id } == io.github.excusemi.pulsesquared.routine.builtin.BuiltinRoutines.DAY_IDS)
                     days(Params.ids(a), { id -> t.options.first { it.id == id }.label }, adverb)
-                else or(Params.ids(a).map { id -> t.options.firstOrNull { it.id == id }?.label ?: id })
+                else or(Params.ids(a).map { id -> t.options.firstOrNull { it.means(id) }?.label ?: id })
             // A lead before a start: "10 min and 1 h before" (one "before"), 0 "at the start": "at the start, 10 min before".
             is ParamType.Duration -> Params.minutes(a).sorted().let { ms ->
                 if (!t.lead) and(ms.map(::duration))
@@ -133,7 +133,7 @@ class RoutineSay(private val res: Resources, private val hour24: Boolean = true,
             ParamType.Switch -> res.getString(if (Params.switch(a)) R.string.rt_p_on else R.string.rt_p_off)
             is ParamType.Refs -> or((a as? Arg.Refs)?.v?.map { it.label } ?: a.texts)
             ParamType.Callers -> null
-            ParamType.AlertPattern -> Params.text(a)?.let { id -> patterns.firstOrNull { it.id == id }?.label ?: id }
+            ParamType.AlertPattern -> Params.text(a)?.let { id -> patterns.firstOrNull { it.means(id) }?.label ?: id }
             ParamType.WatchSettings -> io.github.excusemi.pulsesquared.providers.builtin.automations.SettingsStep
                 .values(mapOf(io.github.excusemi.pulsesquared.providers.builtin.automations.SettingsStep.F_SETTINGS to Params.text(a).orEmpty())).size
                 .let { res.getQuantityString(R.plurals.rp_settings_n, it, it) }

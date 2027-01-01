@@ -82,7 +82,10 @@ fun ActivitiesScreen(actions: @Composable RowScope.() -> Unit, onWatch: (() -> U
     val vm: WorkoutsViewModel = hiltViewModel()
     val ui by vm.ui.collectAsState()
     // The app kept alive for days: "This month" and "last 30 days" follow the date when the tab shows again.
+    // The page shows: the watch is looked at for workouts now ([io.github.excusemi.pulsesquared.history.WorkoutLooks]).
+    // A person opening this tab is the page's look (in the quiet night too); the app coming back to the front on it is the app's, which the night holds.
     androidx.lifecycle.compose.LifecycleResumeEffect(vm) { vm.resumed(); onPauseOrDispose { } }
+    LaunchedEffect(Unit) { io.github.excusemi.pulsesquared.history.WorkoutLooks.opened(page = true) }
     val miles by AppUnits.miles.collectAsState()
     // A workout tapped in the timeline: opened as one picked here, once it is in the list.
     val asked by io.github.excusemi.pulsesquared.ui.today.TimelineOpen.workout.collectAsState()

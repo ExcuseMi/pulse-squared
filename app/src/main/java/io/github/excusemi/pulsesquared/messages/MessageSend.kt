@@ -24,7 +24,7 @@ object MessageStep {
 
     /**
      * How the watch is told after the send (pattern ids): when it went, when it failed. A new step is made with None
-     * for sent (the action's default); a step without the field reads Normal and Important ([patternOf]).
+     * for sent (the action's default); a step without the field reads Buzz ([patternOf]).
      * [io.github.excusemi.pulsesquared.notifications.BuzzPattern.NONE]: not told.
      */
     const val SENT_PATTERN = "pattern_sent"
@@ -51,7 +51,7 @@ object MessageStep {
     /** The pattern of the step's [params] for the result: Normal when sent, Important when not, unless set. */
     fun patternOf(params: Map<String, String>, ok: Boolean): String =
         if (ok) params[SENT_PATTERN] ?: io.github.excusemi.pulsesquared.notifications.BuzzPattern.NORMAL
-        else params[FAILED_PATTERN] ?: io.github.excusemi.pulsesquared.notifications.BuzzPattern.IMPORTANT
+        else params[FAILED_PATTERN] ?: io.github.excusemi.pulsesquared.notifications.BuzzPattern.NORMAL
 }
 
 /** A map link to [lat],[lon] (OpenStreetMap: no account, opens in any browser or map app). Pure. */

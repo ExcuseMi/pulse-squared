@@ -7,20 +7,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DateRangePicker
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -61,9 +56,7 @@ import io.github.excusemi.pulsesquared.ui.health.history.HistoryViewModel
 import io.github.excusemi.pulsesquared.ui.recent.recentWords
 import io.github.excusemi.pulsesquared.ui.today.TodayModel
 import java.text.NumberFormat
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 import io.github.excusemi.pulsesquared.i18n.DateText
 
 /**
@@ -81,7 +74,6 @@ fun MeasureDetailScreen(measure: Measure, day: LocalDate? = null, onBack: () -> 
         onSelectDay = { vm.events.onSelect(it) }, loading = !ui.loaded, hrRanges = ui.hrRanges, selectedSlots = ui.selectedSlots)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MeasureDetailContent(
     measure: Measure,
@@ -211,28 +203,9 @@ fun MeasureDetailContent(
             }
         }
     }
-    if (picking) {
-        val state = rememberDateRangePickerState(
-            initialSelectedStartDateMillis = period.from.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
-            initialSelectedEndDateMillis = period.to.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
-        )
-        DatePickerDialog(
-            onDismissRequest = { picking = false },
-            confirmButton = {
-                io.github.excusemi.pulsesquared.ui.design.SwTextButton(stringResource(R.string.ok), {
-                    val a = state.selectedStartDateMillis
-                    val b = state.selectedEndDateMillis ?: a
-                    if (a != null && b != null) {
-                        fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
-                        period = DetailModel.picked(day(a), day(b), today)
-                    }
-                    picking = false
-                }, Modifier.testTag("detail-pick-ok"))
-            },
-            dismissButton = { io.github.excusemi.pulsesquared.ui.design.SwTextButton(stringResource(R.string.cancel), { picking = false }) },
-        ) {
-            DateRangePicker(state, Modifier.height(480.dp))
-        }
+    if (picking) io.github.excusemi.pulsesquared.ui.design.SwDateRangeDialog(period.from, period.to, { picking = false }, "detail-pick-ok") { from, to ->
+        period = DetailModel.picked(from, to, today)
+        picking = false
     }
 }
 

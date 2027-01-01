@@ -37,7 +37,8 @@ class EventSaveDelayTest {
 
     private fun plain() = Events.emit(EventKind.PLUGIN_ERROR_RECEIVED, plugin, watch = "A")!!
 
-    private fun stored() = if (file.exists()) file.readLines().mapNotNull { EventJson.read(it)?.id } else emptyList()
+    /** The file's events, newest first: its lines are in the order the events came (new ones are added at its end). */
+    private fun stored() = if (file.exists()) file.readLines().mapNotNull { EventJson.read(it)?.id }.asReversed() else emptyList()
 
     @Test fun aBurstIsOneWriteWithAllItsEvents() {
         val before = Events.saves.get()

@@ -35,22 +35,34 @@
       "additionalProperties": false,
       "properties": {
         "during_dnd": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "list": {
-              "$ref": "#/$defs/pattern"
+          "anyOf": [
+            {
+              "enum": [
+                "always",
+                "buzz",
+                "list"
+              ]
             },
-            "normal": {
-              "$ref": "#/$defs/pattern"
-            },
-            "important": {
-              "$ref": "#/$defs/pattern"
-            },
-            "urgent": {
-              "$ref": "#/$defs/pattern"
+            {
+              "type": "object",
+              "description": "Files made before 0.1.525: per pattern. Read as one of the three.",
+              "additionalProperties": false,
+              "properties": {
+                "list": {
+                  "$ref": "#/$defs/pattern"
+                },
+                "normal": {
+                  "$ref": "#/$defs/pattern"
+                },
+                "important": {
+                  "$ref": "#/$defs/pattern"
+                },
+                "urgent": {
+                  "$ref": "#/$defs/pattern"
+                }
+              }
             }
-          }
+          ]
         },
         "vibrate_only_during_dnd": {
           "type": "boolean"
@@ -202,10 +214,11 @@
     },
     "pattern": {
       "enum": [
+        "list",
         "normal",
+        "ring",
         "important",
-        "urgent",
-        "list"
+        "urgent"
       ]
     },
     "settingsRoutine": {

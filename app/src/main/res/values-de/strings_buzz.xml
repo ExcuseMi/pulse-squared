@@ -1,30 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
- <!-- Alert patterns: one list, app-wide, of how the watch alerts you (a buzz, or a beep on a watch without vibration). Neutral words: no "buzz". -->
- <string name="bz_title">Signalmuster</string>
- <string name="bz_sub">Signale je App und Routine</string>
- <string name="bz_pattern">Signalmuster</string>
- <string name="bz_normal">Normal</string>
- <string name="bz_important">Wichtig</string>
- <string name="bz_urgent">Dringend</string>
+ <!-- How the watch alerts, the same three choices everywhere: only in the list, a buzz, a ring like a call. The beep line names the row notify_how_calls. -->
+ <string name="bz_title">Signale</string>
+ <string name="bz_sub">Vibrieren, klingeln oder nur in der Liste</string>
+ <string name="bz_pattern">Auf der Uhr</string>
+ <string name="bz_normal">Vibrieren</string>
+ <string name="bz_ring">Klingeln wie ein Anruf</string>
  <string name="bz_list">Nur in der Liste</string>
  <string name="bz_none">Keine</string>
- <string name="bz_list_line">Nicht auf dem Bildschirm, kein Ton und keine Vibration</string>
- <plurals name="bz_n">
- <item quantity="one">Einmal</item>
- <item quantity="other">%1$d-mal</item>
- </plurals>
- <string name="bz_line">%1$s (%2$s)</string>
- <string name="bz_note">Wie oft die Uhr sich meldet. Bei „Nicht stören“ richten sich Telefonbenachrichtigungen nach deinem Telefon; diese Auswahl gilt für das, was die App sendet. Piepton oder Vibration stellst du unter „Ton und Vibration“ ein.</string>
- <string name="bz_row">%1$s. Bei „Nicht stören“: %2$s</string>
+ <string name="bz_list_line">Keine Vibration, nicht auf dem Bildschirm</string>
+ <string name="bz_normal_line">Vibriert einmal kurz</string>
+ <string name="bz_ring_line">Bis zu 20 Sekunden, die Lichttaste beendet es. Piept auch, wenn der Ton für Anrufe an ist</string>
+ <string name="bz_ring_unchecked">Auf diesem Modell noch nicht geprüft</string>
+ <string name="bz_ring_as_buzz">Anrufe vibrieren auf deiner Uhr gerade nicht, daher vibriert es nur einmal kurz</string>
+ <string name="bz_how_title">Was jede Auswahl macht</string>
+ <string name="bz_how_list">Nur in der Liste: keine Vibration und nicht auf dem Bildschirm. Du siehst es, wenn du nachschaust.</string>
+ <string name="bz_how_normal">Vibrieren: vibriert einmal kurz.</string>
+ <string name="bz_how_ring">Klingeln wie ein Anruf: vibriert bis zu 20 Sekunden, wie bei einem Telefonanruf. Drücke die Lichttaste, um es zu beenden. Die Uhr zeigt ein Telefonsymbol bei der Nachricht.</string>
+ <string name="bz_how_icon">Das Nachrichtensymbol bleibt an, bis du sie gelesen hast.</string>
+ <string name="bz_how_beep">Ist der Ton für Anrufe an, piept es beim Klingeln auch. Das schaltest du unter „Anrufe“ weiter unten auf dieser Seite aus. Diese Auswahl gilt auch für echte Anrufe.</string>
+ <string name="bz_how_stays">Die App kann keine Nachrichten aus der Liste auf deiner Uhr entfernen. Das kannst du auf der Uhr selbst tun.</string>
  <string name="bz_dnd">Bei „Nicht stören“</string>
+ <string name="bz_dnd_sub">Für Nachrichten der App. Die des Telefons folgen dem Telefon</string>
+ <string name="bz_dnd_quieter">Vor dem Update vibrierte die Uhr bei „Nicht stören“ noch bei manchen Nachrichten. Jetzt kommen alle nur in die Liste.</string>
  <string name="bz_dnd_group">Nicht stören</string>
+ <string name="bz_dnd_always">Wie immer</string>
+ <string name="bz_dnd_buzz">Höchstens vibrieren</string>
  <string name="bz_dnd_vibrate">Bei „Nicht stören“ nur vibrieren</string>
  <string name="bz_dnd_vibrate_line">Die Uhr piept nicht, solange dein Telefon auf „Nicht stören“ steht; danach ist dein Ton zurück</string>
  <string name="bz_sent">Die Uhr informieren, wenn es gesendet wurde</string>
  <string name="bz_failed">Die Uhr informieren, wenn es nicht gesendet wurde</string>
  <string name="bz_try">Auf der Uhr testen</string>
+ <!-- The second line and the text of the message Try on the watch sends; the first line is the choice, %1$s what it does. -->
+ <string name="bz_try_title">Testnachricht</string>
+ <string name="bz_try_text">%1$s. Das ist der Text.</string>
  <string name="bz_try_away">Verbinde eine Uhr, um es zu testen</string>
- <string name="bz_try_title">Signalmuster</string>
  <string name="bz_none_tell">Nicht informieren</string>
 </resources>

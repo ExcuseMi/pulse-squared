@@ -44,9 +44,13 @@ object RawSettings {
 }
 
 /**
- * Reads [RawSettings.CODES] one after the other, each at most once per [intervalMs] (a failed read counts,
- * so a code the watch ignores is not retried on every sync). A failure leaves the value unknown and never
- * stops the others. One call reads for at most [BUDGET_MS]; the next call carries on with the codes still due.
+ * Reads [RawSettings.CODES] one after the other, each at most once per [intervalMs]. A read without an answer is
+ * asked again at the next call and keeps the value of before meanwhile; only the second in a row counts as read
+ * (so a code the watch ignores is not retried on every sync) and leaves the value unknown. A failure never
+ * stops the others. One call reads for at most [BUDGET_MS], which is under the 5 s a variable gets
+ * ([VariableRegistry.resolve]): a read gets what is left of it, and one cut short by that never counts. The next
+ * call carries on with the codes still due. The times are those of the watch's idle link (390 ms, latency 2: a read
+ * takes 0.8 s, one in six over 1.5 s); on the short interval a read takes 0.2 s.
  * A code the watch does not have (`FF 81`, [RawRequester.NotSupported]) is not asked of that watch again.
  */
 class RawSettingsReader(
@@ -58,6 +62,8 @@ class RawSettingsReader(
 ) {
     private val attempted = java.util.concurrent.ConcurrentHashMap<Int, Long>()
     private val unsupported = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+    /** Codes whose last read got no answer in its full time: the next one without an answer counts as read. */
+    private val late = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
     private val hex = LinkedHashMap<String, String>()
     private var lastRead: Long? = null
     private var readFor: String = ""
@@ -69,6 +75,7 @@ class RawSettingsReader(
             if (now == readFor) return
             readFor = now
             attempted.clear()
+            late.clear()
             unsupported.clear()
             hex.clear()
             lastRead = null
@@ -80,23 +87,32 @@ class RawSettingsReader(
         val forWatch = synchronized(hex) { readFor }
         val start = clock()
         for (code in codes) {
-            if (busy() || clock() - start > BUDGET_MS) return
+            val left = BUDGET_MS - (clock() - start)
+            if (busy() || left < MIN_REPLY_MS) return
             if (code in unsupported) continue
             val last = attempted[code]
             if (last != null && clock() - last < intervalMs) continue
             attempted[code] = clock()
+            val timeout = minOf(REPLY_TIMEOUT_MS, left)
+            // No answer: asked again at the next call, the value of before stays. The second time in a row (each with
+            // its full time) it counts as read and the value is unknown.
+            fun missed() {
+                if (timeout < REPLY_TIMEOUT_MS) attempted.remove(code)
+                else if (late.add(code)) attempted.remove(code)
+                else synchronized(hex) { hex.remove(RawSettings.name(code)) }
+            }
             try {
-                val value = raw.request(code, REPLY_TIMEOUT_MS).firstNotNullOfOrNull { WatchDecoders.rawAnswer(it, code) }
+                val value = raw.request(code, timeout).firstNotNullOfOrNull { WatchDecoders.rawAnswer(it, code) }
                 synchronized(hex) {
                     // Another watch came while the request waited: its answer is the old watch's, not kept.
                     if (watch() != forWatch) return
                     if (value != null) {
                         hex[RawSettings.name(code)] = value
                         lastRead = clock()
-                    } else {
-                        hex.remove(RawSettings.name(code))
+                        late.remove(code)
                     }
                 }
+                if (value == null) missed()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 attempted.remove(code)
                 throw e
@@ -104,7 +120,7 @@ class RawSettingsReader(
                 unsupported += code
                 synchronized(hex) { hex.remove(RawSettings.name(code)) }
             } catch (t: Throwable) {
-                synchronized(hex) { hex.remove(RawSettings.name(code)) }
+                missed()
             }
         }
     }
@@ -113,6 +129,7 @@ class RawSettingsReader(
     fun forget(code: Int) {
         synchronized(hex) {
             attempted.remove(code)
+            late.remove(code)
             hex.remove(RawSettings.name(code))
         }
     }
@@ -123,8 +140,12 @@ class RawSettingsReader(
     /** Time of the last successful read of any code, epoch millis; null when none. */
     fun lastReadMillis(): Long? { sameWatch(); return synchronized(hex) { lastRead } }
 
-    private companion object {
-        const val BUDGET_MS = 4_000L
-        const val REPLY_TIMEOUT_MS = 1_500L
+    internal companion object {
+        /** Under the 5 s of one variable, so a call is never cut off by it. */
+        const val BUDGET_MS = 4_700L
+        /** On the watch's idle link 10 of 430 reads took over 2 s and 3 over 3 s (field 0.1.520); it was 1.5 s, which 17 % passed. */
+        const val REPLY_TIMEOUT_MS = 3_000L
+        /** With less than this left of the budget no read is started. */
+        const val MIN_REPLY_MS = 800L
     }
 }

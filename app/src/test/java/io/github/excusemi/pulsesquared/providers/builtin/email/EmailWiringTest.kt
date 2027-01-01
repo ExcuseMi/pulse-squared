@@ -55,6 +55,7 @@ class EmailWiringTest {
 
     @After fun tearDown() {
         EmailRunner.resetForTest()
+        io.github.excusemi.pulsesquared.providers.core.FactUse.resetForTest()
         EmailRunner.connector = TlsConnector
         EmailRunner.facts = FactStore.app
         clean()
@@ -123,6 +124,29 @@ class EmailWiringTest {
         val opens = server.opens
         EmailRunner.poll(context)
         assertEquals(opens, server.opens)
+    }
+
+    /** Review 01-01 routines 3: no routine waits for the account's mail and no rule uses its fact: no job, no IDLE. */
+    @Test fun anAccountNothingWaitsForCostsNothingAndStartsAtOnce() {
+        EmailRunner.factUsed = { _, _ -> false }
+        EmailRunner.install(context)
+        EmailRunner.add(context, account)
+        assertFalse(EmailRunner.pollWanted(context))
+        EmailRunner.serviceUp(context, "link-foreground-service")
+        assertTrue(started.isEmpty())
+        // A routine on its mail is turned on: IDLE at once, and the job.
+        on = setOf(EmailSupplier.key("a1", "r1"))
+        io.github.excusemi.pulsesquared.providers.core.FactUse.changed(context)
+        assertEquals(listOf("email-idle-a1"), started)
+        assertTrue(EmailRunner.pollWanted(context))
+        on = emptySet()
+        io.github.excusemi.pulsesquared.providers.core.FactUse.changed(context)
+        assertTrue(EmailRunner.idling().isEmpty())
+        // A rule that uses the fact of its senders keeps it read too.
+        EmailRunner.factUsed = { _, _ -> true }
+        io.github.excusemi.pulsesquared.providers.core.FactUse.changed(context)
+        assertEquals(setOf("a1"), EmailRunner.idling())
+        EmailRunner.serviceDown(context, "link-foreground-service")
     }
 
     @Test fun idleRunsOnlyWhileAServiceHoldsTheLink() {

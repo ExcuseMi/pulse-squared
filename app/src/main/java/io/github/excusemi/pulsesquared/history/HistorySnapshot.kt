@@ -12,6 +12,8 @@ data class HistorySnapshot(
     val samples: List<WorkoutSampleRow> = emptyList(),
     /** The phone's positions of workouts that used the phone's GPS (stored on their own, found by time). */
     val routePoints: List<RoutePointRow> = emptyList(),
+    /** Still or moving per minute of the last days ([DayMinutes]). */
+    val minuteDays: List<MinuteDayRow> = emptyList(),
 ) {
     /** The workouts with their own laps and samples, as [HistoryDao.upsert] takes them. */
     fun workoutBatches(): List<WorkoutBatch> {
@@ -21,11 +23,11 @@ data class HistorySnapshot(
     }
 
     /** Every row. */
-    fun rowCount(): Int = days.size + hours.size + nights.size + hrSlots.size + spo2.size + workouts.size + laps.size + samples.size + routePoints.size
+    fun rowCount(): Int = days.size + hours.size + nights.size + hrSlots.size + spo2.size + workouts.size + laps.size + samples.size + routePoints.size + minuteDays.size
 
     /**
      * The rows of this history that [to] has no row of (by each table's key): a day, hour or night [to] lacks, a heart
-     * rate slot, a blood oxygen reading, a phone position, a workout [to] lacks with its laps and samples. Laid into
+     * rate slot, a blood oxygen reading, a phone position, a day of minutes, a workout [to] lacks with its laps and samples. Laid into
      * [to], they change none of its rows. Pure.
      */
     fun missingFrom(to: HistorySnapshot): HistorySnapshot {
@@ -36,6 +38,7 @@ data class HistorySnapshot(
         val haveSpo2 = to.spo2.mapTo(HashSet()) { it.time }
         val haveWorkouts = to.workouts.mapTo(HashSet()) { it.startMs to it.sport }
         val havePoints = to.routePoints.mapTo(HashSet()) { it.timeMs }
+        val haveMinutes = to.minuteDays.mapTo(HashSet()) { it.date }
         val newWorkouts = workouts.filter { (it.startMs to it.sport) !in haveWorkouts }
         val newKeys = newWorkouts.mapTo(HashSet()) { it.startMs to it.sport }
         return HistorySnapshot(
@@ -48,6 +51,7 @@ data class HistorySnapshot(
             laps = laps.filter { (it.startMs to it.sport) in newKeys },
             samples = samples.filter { (it.startMs to it.sport) in newKeys },
             routePoints = routePoints.filter { it.timeMs !in havePoints },
+            minuteDays = minuteDays.filter { it.date !in haveMinutes },
         )
     }
 }

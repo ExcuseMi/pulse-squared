@@ -198,8 +198,8 @@ object AppSteps {
         val fresh = forwarded.take(key, targets, pattern.strength, now, ctx.update)
         if (fresh.isEmpty()) return StepOutcome.done("already_forwarded")
         val way = PhoneMirror.Way.of(posted.n, all.to.size)
-        PhoneMirror.forwarded(key, way, ctx.update)
         val routed = if (all.to.isEmpty()) all else all.copy(to = all.to.filter { it in fresh }, patterns = all.patterns.filterKeys { k -> fresh.any { it.uppercase() == k } })
+        PhoneMirror.forwarded(key, way, ctx.update, routed.end.takeIf { routed.to.isNotEmpty() })
         org.avmedia.gshockapi.ProgressEvents.onNext("AppNotification", routed)
         // An earlier post of it that still waited: the watch gets it with this one.
         routed.to.forEach { mirrorSent(key, io.github.excusemi.pulsesquared.watch.WatchIds.of(it), state) }

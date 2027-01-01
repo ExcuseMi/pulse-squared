@@ -58,6 +58,10 @@ object PhoneNotificationPolicy {
     const val NO_ACCESS = "no notification access"
     /** A call while no watch is connected: it is over by the next link. */
     const val NO_WATCH = "no watch connected"
+    /** A call that ended while it waited to be sent. */
+    const val CALL_OVER = "the call was over"
+    /** Handed to a connected watch, and no watch has it (the "not delivered" line says why). */
+    const val NOT_REACHED = "it did not reach the watch"
     /** The app is a work app and the weekend is on: the notification stays on the phone. */
     const val QUIET_WEEKEND = "quiet for the weekend"
     /** The app is a work app and holiday mode is on. */

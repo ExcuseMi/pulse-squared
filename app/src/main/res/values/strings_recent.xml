@@ -86,6 +86,8 @@
     <string name="recent_skip_group">group summary</string>
     <string name="recent_skip_no_access">no notification access</string>
     <string name="recent_skip_no_watch">no watch connected</string>
+    <string name="recent_skip_call_over">the call was over</string>
+    <string name="recent_skip_not_reached">it did not reach the watch</string>
     <string name="recent_skip_not_chosen">app not chosen</string>
     <string name="recent_skip_off">phone notifications are off</string>
     <string name="recent_skip_ongoing">ongoing</string>

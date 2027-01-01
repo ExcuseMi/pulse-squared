@@ -163,7 +163,11 @@ object PhoneStateCalls {
         val key = key(call)
         alerts.removed(key)
         if (!call.taken) return
-        AppLog.log(LogSource.App, "Phone call $how (phone state): " + if (PhoneMirror.wayOf(key) == PhoneMirror.Way.SENT) "off the watch" else "it was not on the watch")
+        AppLog.log(LogSource.App, "Phone call $how (phone state): " + when {
+            PhoneMirror.reached(key) -> "off the watch"
+            PhoneMirror.wayOf(key) == PhoneMirror.Way.SENT -> "its message was still waiting to be sent"
+            else -> "it was not on the watch"
+        })
         PhoneForward.gone(c, key, call = true)
     }
 

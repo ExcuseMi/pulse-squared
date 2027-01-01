@@ -261,8 +261,8 @@ class GShockRepository @Inject constructor(
         return outcomeOf(watch.set(Keys.NOTIFICATION, notification)) ?: on().sendAppNotificationAndWait(notification)
     }
 
-    /** The delete frame for the notification sent with [id]. */
-    suspend fun deleteNotificationNow(id: Int): NotificationSender.Outcome = on().deleteAppNotification(id)
+    /** The delete frame for the notification sent with [id]; [onlyIfSent] as [org.avmedia.gshockapi.WatchApi.deleteAppNotification]. */
+    suspend fun deleteNotificationNow(id: Int, onlyIfSent: Boolean = false): NotificationSender.Outcome = on().deleteAppNotification(id, onlyIfSent)
 
     /** Several notifications in one go, nothing of another sender between them ([org.avmedia.gshockapi.WatchApi.notificationTurn]). */
     suspend fun notificationTurn(block: suspend (org.avmedia.gshockapi.NotificationTurn) -> Unit) {

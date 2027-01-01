@@ -48,7 +48,7 @@ object UploadRedaction {
         Regex("""((?:rx|tx|answer:|received:|written:?|bulk)\s+4F) $HEX((?: $HEX){4})(?: $HEX)+""") to { m -> "${m.groupValues[1]} **${m.groupValues[2]} [personal]" },
         // Which apps sent a phone notification.
         Regex("""(Phone notification from ).+?(: (?:to |sent|skipped|not delivered))""") to { m -> "${m.groupValues[1]}[app]${m.groupValues[2]}" },
-        Regex("""(Notification from ).+?( sent to the watch| skipped)""") to { m -> "${m.groupValues[1]}[app]${m.groupValues[2]}" },
+        Regex("""(Notification from ).+?( sent to the watch| waits for the watch| updated on the watch| skipped)""") to { m -> "${m.groupValues[1]}[app]${m.groupValues[2]}" },
         Regex("""(: )[^:]+(: quiet for the (?:weekend|holiday))""") to { m -> "${m.groupValues[1]}[app]${m.groupValues[2]}" },
         // The person's places.
         Regex("""(position checked \(\d+ m\): ).+$""") to { m -> "${m.groupValues[1]}[places]" },

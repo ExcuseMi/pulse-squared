@@ -98,6 +98,8 @@ class WatchNotifications(
     private val alarmRings: () -> Boolean = { false },
     /** The phone is in an answered call: a ring plays as Buzz then. */
     private val inCall: () -> Boolean = { false },
+    /** [deleteRaw] of a call not known to be on the watch: no delete (EMPTY) when its text was certainly never written. */
+    private val takeBackRaw: suspend (Int) -> NotificationSender.Outcome = deleteRaw,
     /** How long one long alert runs ([BuzzPattern.RING_MS]). */
     private val longMs: Long = BuzzPattern.RING_MS,
     /** This watch vibrates for a call ([rings]). */
@@ -477,9 +479,9 @@ class WatchNotifications(
     /** The phone calls sent ([sendCall]): never kept, but taken off the watch when the call stops ringing. */
     private val calls = java.util.concurrent.ConcurrentHashMap<String, Call>()
 
-    /** Deletes the call entry [id] on the watch: its alert screen is over. */
-    private suspend fun deleteCall(id: Int): NotificationSender.Outcome? {
-        val out = if (connected()) runCatching { deleteRaw(id) }.getOrNull() else null
+    /** Deletes the call entry [id] on the watch: its alert screen is over. [sent]: it is known to be there. */
+    private suspend fun deleteCall(id: Int, sent: Boolean = true): NotificationSender.Outcome? {
+        val out = if (connected()) runCatching { if (sent) deleteRaw(id) else takeBackRaw(id) }.getOrNull() else null
         callShown(id, false)
         return out
     }
@@ -487,13 +489,14 @@ class WatchNotifications(
     /**
      * The call [c] ended or a newer send took its place: its text is dropped when it still waits (for the watch or the
      * link), and deleted on the watch. Also when it is not known to be there: a text whose first chunk is written goes
-     * out whole whatever its send does, and the delete waits in the line behind it (one that finds nothing changes nothing).
+     * out whole whatever its send does, and the delete waits in the line behind it. Only one never written gets none ([takeBackRaw]).
      */
     private suspend fun takeOff(c: Call): NotificationSender.Outcome? {
+        val sent = c.sent
         // Its text may be on the watch until the delete: that alert screen is ours too.
-        if (!c.sent) callShown(c.id, true)
+        if (!sent) callShown(c.id, true)
         c.sending?.cancel()
-        return deleteCall(c.id)
+        return deleteCall(c.id, sent)
     }
 
     /**
@@ -518,7 +521,8 @@ class WatchNotifications(
     private suspend fun sendCall(posted: AppNotification, key: String, pattern: BuzzPattern, source: String): NotificationSender.Outcome = coroutineScope {
         val endedLine = "Notifications: a phone call ended before it reached the watch, not sent"
         if (callOver(key)) { log(endedLine); return@coroutineScope NotificationSender.Outcome.EMPTY }
-        val n = posted.copy(type = PhoneNotificationType.onWatch(posted.type, pattern))
+        // One that rings does not wait for the end of a LifeLog or workout read (20 s and more: it is over by then).
+        val n = posted.copy(type = PhoneNotificationType.onWatch(posted.type, pattern), ringing = posted.type == PhoneNotificationType.RINGING)
         // Known before its send starts, so an end from now on finds it. A call with one buzz is a call too: no ring over it.
         val rings = posted.alert && posted.type == PhoneNotificationType.RINGING
         if (posted.type == PhoneNotificationType.RINGING) log("Notifications: a phone call goes to the watch as " +
@@ -1063,7 +1067,7 @@ class WatchNotifications(
         fun installPerWatch(
             context: Context,
             sendOn: suspend (address: String, AppNotification) -> NotificationSender.Outcome,
-            deleteOn: suspend (address: String, Int) -> NotificationSender.Outcome,
+            deleteOn: suspend (address: String, Int, onlyIfSent: Boolean) -> NotificationSender.Outcome,
             turnOn: suspend (address: String, suspend (NotificationTurn) -> Unit) -> Unit,
             connectedTo: (String) -> Boolean,
             keyOf: (String) -> String,
@@ -1073,7 +1077,8 @@ class WatchNotifications(
                 val watch = keyOf(address)
                 val key = WatchNotificationList.keyOf(watch)
                 WatchNotifications(
-                    WatchNotificationList(kv, key), { sendOn(address, it) }, { deleteOn(address, it) }, { connectedTo(address) },
+                    WatchNotificationList(kv, key), { sendOn(address, it) }, { deleteOn(address, it, false) }, { connectedTo(address) },
+                    takeBackRaw = { deleteOn(address, it, true) },
                     log = { AppLog.log(LogSource.App, "$it [${io.github.excusemi.pulsesquared.session.WatchLabel.of(address) ?: address}]") },
                     way = { AlertWay.of(io.github.excusemi.pulsesquared.watchvalues.ModelCaps.of(AppStores.watchStore(context), watch)) },
                     phoneNow = { io.github.excusemi.pulsesquared.services.NotificationMonitorService.currentFor(context, watch) },

@@ -214,6 +214,8 @@ object EventText {
         "without a chosen word" -> w.t("recent_skip_no_word", "without a chosen word")
         "a notification type that is off" -> w.t("recent_skip_type_off", "a notification type that is off")
         io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy.NO_WATCH -> w.t("recent_skip_no_watch", "no watch connected")
+        io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy.CALL_OVER -> w.t("recent_skip_call_over", "the call was over")
+        io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy.NOT_REACHED -> w.t("recent_skip_not_reached", "it did not reach the watch")
         "you were using the phone" -> w.t("recent_skip_in_use", "you were using the phone")
         else -> if (r.startsWith("its Only when does not hold: ")) w.t("recent_skip_app_rule", "the conditions are not met: %1\$s", r.substringAfter(": ")) else r
     }

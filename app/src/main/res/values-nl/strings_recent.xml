@@ -86,6 +86,8 @@
     <string name="recent_skip_group">groepsoverzicht</string>
     <string name="recent_skip_no_access">geen toegang tot meldingen</string>
     <string name="recent_skip_no_watch">geen horloge verbonden</string>
+    <string name="recent_skip_call_over">het gesprek was al voorbij</string>
+    <string name="recent_skip_not_reached">kwam niet op het horloge aan</string>
     <string name="recent_skip_not_chosen">app niet gekozen</string>
     <string name="recent_skip_off">meldingen van de telefoon staan uit</string>
     <string name="recent_skip_ongoing">doorlopend</string>

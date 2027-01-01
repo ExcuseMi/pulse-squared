@@ -353,7 +353,7 @@ open class GShockApplication : Application() {
         io.github.excusemi.pulsesquared.notifications.WatchNotifications.installPerWatch(
             this,
             sendOn = { address, n -> repository.onWatch(address) { repository.sendNotificationNow(n) } ?: org.avmedia.gshockapi.casio.NotificationSender.Outcome.WRITE_FAILED },
-            deleteOn = { address, id -> repository.onWatch(address) { repository.deleteNotificationNow(id) } ?: org.avmedia.gshockapi.casio.NotificationSender.Outcome.WRITE_FAILED },
+            deleteOn = { address, id, onlyIfSent -> repository.onWatch(address) { repository.deleteNotificationNow(id, onlyIfSent) } ?: org.avmedia.gshockapi.casio.NotificationSender.Outcome.WRITE_FAILED },
             turnOn = { address, block -> repository.onWatch(address) { repository.notificationTurn(block) } },
             connectedTo = { runCatching { repository.isConnectedTo(it) }.getOrDefault(false) },
             keyOf = { io.github.excusemi.pulsesquared.watch.WatchIds.of(it) },

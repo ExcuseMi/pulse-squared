@@ -7,6 +7,7 @@ import io.github.excusemi.pulsesquared.notifications.Glance
 import io.github.excusemi.pulsesquared.log.AppLog
 import io.github.excusemi.pulsesquared.log.LogSource
 import io.github.excusemi.pulsesquared.notifications.NotificationUpdates
+import io.github.excusemi.pulsesquared.notifications.PhoneNotificationDelivery
 import io.github.excusemi.pulsesquared.notifications.PhoneNotificationPolicy
 import io.github.excusemi.pulsesquared.notifications.WatchNotifications
 import io.github.excusemi.pulsesquared.notifications.Who
@@ -35,7 +36,8 @@ object PhoneForward {
         // A forwarded one is a row in Recent and Activity, as before the routines: sent, or not (yet) with no watch connected.
         return PhoneMirror.wayOf(key).also { way ->
             when (way) {
-                PhoneMirror.Way.SENT -> PhoneNotificationPolicy.decisionEvent(app, null, updated = PhoneMirror.silentUpdateOnly(key))
+                // Said when it is so: it may wait for the watch, and a call may be over before its turn.
+                PhoneMirror.Way.SENT -> PhoneNotificationDelivery.say(app, PhoneMirror.silentUpdateOnly(key), PhoneMirror.endsOf(key))
                 PhoneMirror.Way.WAITS -> PhoneNotificationPolicy.decisionEvent(app, null, waits = true)
                 PhoneMirror.Way.NOT_SENT -> PhoneNotificationPolicy.decisionEvent(app, PhoneNotificationPolicy.NO_WATCH)
                 null -> Unit

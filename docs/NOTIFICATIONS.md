@@ -54,6 +54,12 @@ Marks: **[seen]** on the watch or in the app's logs, **[manual]** in Casio's man
 - **A phone call that rings** (also a chat app's) follows the routine's choice for calls. Ring like a call: type 1, the
   default. Buzz: type 2 with an alert. Only in the list: type 2 without one. Each is one add and, when the phone stops
   ringing, one delete, which marks the line as read and does not vibrate. A call is never sent again on a new connection.
+- **During a LifeLog or workout read** (20 to 26 seconds, about 110 times a day) every message waits until the read is over,
+  except a call that rings and its delete: they go between two frames of the read, as in Casio's app. In the read's opening
+  they wait for the watch's first answer, 2 seconds at most. A wake-up buzz that waits ahead of the call still holds it.
+  **Not yet proven on a real watch.** The read confirms only what it has whole, so a read that breaks is done again.
+- **`3D 10`, `11`, `12`, `20` from the watch** (pause or stop) hold everything, a call too, until `3D 00`, `01` or `02`. The App
+  log says each change ("notifications: the watch pauses them ...").
 - Type 2 is "missed call" in Casio's app. On the watch it is a phone icon with our own words: the caller and, for the phone's
   own calls, "Incoming call". **[seen, with our test texts]**
 - **Wake-up alarm:** calls of 20 seconds with 4 seconds between them, so one line per ring, until you stop it on the phone.

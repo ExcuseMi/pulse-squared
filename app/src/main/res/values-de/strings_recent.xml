@@ -86,6 +86,8 @@
  <string name="recent_skip_group">Gruppenzusammenfassung</string>
  <string name="recent_skip_no_access">kein Benachrichtigungszugriff</string>
  <string name="recent_skip_no_watch">keine Uhr verbunden</string>
+ <string name="recent_skip_call_over">der Anruf war schon vorbei</string>
+ <string name="recent_skip_not_reached">hat die Uhr nicht erreicht</string>
  <string name="recent_skip_not_chosen">App nicht ausgewählt</string>
  <string name="recent_skip_off">Telefonbenachrichtigungen sind aus</string>
  <string name="recent_skip_ongoing">laufend</string>

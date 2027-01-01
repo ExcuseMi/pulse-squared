@@ -2,9 +2,11 @@ package io.github.excusemi.pulsesquared.routine.live
 
 import io.github.excusemi.pulsesquared.notifications.BuzzPattern
 import io.github.excusemi.pulsesquared.notifications.DndWay
+import io.github.excusemi.pulsesquared.notifications.PhoneNotificationDelivery
 import io.github.excusemi.pulsesquared.routine.model.Routine
 import io.github.excusemi.pulsesquared.services.RoutedNotification
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Deferred
 import org.avmedia.gshockapi.AppNotification
 
 /**
@@ -43,8 +45,9 @@ object PhoneMirror {
     }
 
     private val posted = ConcurrentHashMap<String, Posted>()
-    /** [way] and the post it is of ([Posted.at]); [silentUpdate]: only the entry on the watch was updated, without an alert. */
-    private data class Taken(val way: Way, val at: Long?, val silentUpdate: Boolean)
+    /** [way] and the post it is of ([Posted.at]); [silentUpdate]: only the entry on the watch was updated, without an alert; [ends]: how its sends end. */
+    private data class Taken(val way: Way, val at: Long?, val silentUpdate: Boolean,
+        val ends: List<Deferred<PhoneNotificationDelivery.End>> = emptyList())
 
     private val taken = ConcurrentHashMap<String, Taken>()
 
@@ -61,11 +64,18 @@ object PhoneMirror {
      * A routine forwarded [key]; of two routines (one for a watch that is away) the one that got further counts. A new
      * post of the same key (a chat's next message) starts over: the last one's way says nothing of it.
      */
-    fun forwarded(key: String, way: Way, silentUpdate: Boolean = false) {
-        taken.merge(key, Taken(way, posted[key]?.at, silentUpdate)) { a, b -> if (a.at == b.at) Taken(maxOf(a.way, b.way), b.at, a.silentUpdate && b.silentUpdate) else b }
+    fun forwarded(key: String, way: Way, silentUpdate: Boolean = false, end: Deferred<PhoneNotificationDelivery.End>? = null) {
+        taken.merge(key, Taken(way, posted[key]?.at, silentUpdate, listOfNotNull(end))) { a, b ->
+            if (a.at == b.at) Taken(maxOf(a.way, b.way), b.at, a.silentUpdate && b.silentUpdate, a.ends + b.ends) else b
+        }
     }
     /** How far [key] got; null: no routine took it. */
     fun wayOf(key: String): Way? = taken[key]?.way
+    /** How the sends of [key]'s last post end, one of each routine that handed it to a watch. */
+    fun endsOf(key: String): List<Deferred<PhoneNotificationDelivery.End>> = taken[key]?.ends.orEmpty()
+    /** [key] reached a watch. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun reached(key: String): Boolean = endsOf(key).any { it.isCompleted && it.getCompletionExceptionOrNull() == null && it.getCompleted() == PhoneNotificationDelivery.End.SENT }
     /** Every routine that took [key]'s last post only updated its entry on the watch, without an alert. */
     fun silentUpdateOnly(key: String): Boolean = taken[key]?.silentUpdate == true
 

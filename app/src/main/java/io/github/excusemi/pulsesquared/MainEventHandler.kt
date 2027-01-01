@@ -271,7 +271,7 @@ class MainEventHandler(
             shows = { repository.supportsAppNotifications(it) },
         )
         AppLog.log(LogSource.App, "Phone notification from ${n.app}: to ${targets.joinToString().ifEmpty { "no watch" }}")
-        targets.forEach { address ->
+        val sends = targets.map { address ->
             val sent = PhoneNotificationDelivery.queueNow(scope) {
                 // How this watch buzzes for it: the person's, type's or app's buzz pattern (silently past the app's limit).
                 io.github.excusemi.pulsesquared.notifications.WatchNotifications.forWatch(address)
@@ -279,10 +279,10 @@ class MainEventHandler(
                         routed?.dnd ?: io.github.excusemi.pulsesquared.notifications.DndWay.APP, what = "phone")
                     ?: org.avmedia.gshockapi.casio.NotificationSender.Outcome.WRITE_FAILED
             }
-            scope.launch(Dispatchers.IO) {
-                val outcome = runCatching { sent.await() }.getOrNull()
-                PhoneNotificationDelivery.line(n.app, outcome)?.let { AppLog.log(LogSource.App, "$it [${io.github.excusemi.pulsesquared.session.WatchLabel.of(address) ?: address}]") }
-            }
+            address to sent
+        }
+        scope.launch(Dispatchers.IO) {
+            PhoneNotificationDelivery.ended(n, sends, routed?.end) { line, address -> AppLog.log(LogSource.App, "$line [${io.github.excusemi.pulsesquared.session.WatchLabel.of(address) ?: address}]") }
         }
     }
 

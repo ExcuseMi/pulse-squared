@@ -61,6 +61,8 @@ data class RoutedNotification(
     val shown: org.avmedia.gshockapi.AppNotification? = null,
     /** How it meets the phone's Do Not Disturb: Android let it through or silenced it ([io.github.excusemi.pulsesquared.notifications.DndPatterns]). */
     val dnd: io.github.excusemi.pulsesquared.notifications.DndWay = io.github.excusemi.pulsesquared.notifications.DndWay.APP,
+    /** How its sends ended, told by who sends it: the App log and Recent say "sent" only then. */
+    val end: kotlinx.coroutines.CompletableDeferred<io.github.excusemi.pulsesquared.notifications.PhoneNotificationDelivery.End> = kotlinx.coroutines.CompletableDeferred(),
 )
 
 @AndroidEntryPoint

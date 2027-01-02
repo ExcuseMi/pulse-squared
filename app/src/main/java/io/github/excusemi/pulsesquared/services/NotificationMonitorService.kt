@@ -100,6 +100,11 @@ class NotificationMonitorService : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (io.github.excusemi.pulsesquared.notifications.PostOnce.shared.again(sbn.key, sbn.postTime, io.github.excusemi.pulsesquared.notifications.PostOnce.words(sbn.notification))) {
+            if (!saidTwice) io.github.excusemi.pulsesquared.log.AppLog.log(io.github.excusemi.pulsesquared.log.LogSource.App, "Android hands over each phone notification twice (the listener is bound twice): the second one is left out")
+            saidTwice = true
+            return
+        }
         // The app it counts as: a call of an in-call screen without a launcher entry is the phone's dialer's.
         val pkg = appOf(sbn)
         // Which apps notify lately: the app list of the setting shows them first.
@@ -367,6 +372,7 @@ class NotificationMonitorService : NotificationListenerService() {
         /** Kept over a new bind of the listener. */
         private val updates = NotificationUpdates()
         @Volatile private var running: NotificationMonitorService? = null
+        @Volatile private var saidTwice = false
 
         /**
          * The notification types (Android channels) of [pkg] as id and name, read by the running listener (allowed with

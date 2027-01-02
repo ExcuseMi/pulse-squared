@@ -44,6 +44,9 @@ object Vars {
         EventKind.HEALTH_READ -> listOf(HEALTH_KINDS)
     }
 
+    /** What a state of [kind] sets: as the event, without the watch's id ([States.query]). */
+    fun ofState(kind: EventKind): List<String> = of(kind) - WATCH_ID
+
     val ofAction: List<String> get() = listOf(RESULT, ERROR)
 
     /** Tasker's relevant-variables lines: "%gs_hr\nHeart rate (bpm)\n". */

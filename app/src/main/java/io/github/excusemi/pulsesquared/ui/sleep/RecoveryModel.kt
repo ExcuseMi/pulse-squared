@@ -39,7 +39,7 @@ object RecoveryModel {
             hrv = n.hrv?.takeIf { it in 1..999 }, hrvUsual = n.hrvBaseline?.takeIf { it in 1..999 },
             beat = n.beatMs?.takeIf { it in 200..3000 }, beatUsual = n.beatBaselineMs?.takeIf { it in 200..3000 },
             breathing = n.breathing?.takeIf { it > 0f && it < 80f }, breathingUsual = n.breathingBaseline?.takeIf { it > 0f && it < 80f },
-            heart = n.hr?.takeIf { it in 20..250 }, heartUsual = n.hrBaseline?.takeIf { it in 20..250 },
+            heart = n.hr?.takeIf { it in 20..250 }, heartUsual = usualHeart(n),
             tipSleep = sleepTip(n.tipSleep)?.let { n.tipSleep }, tipExercise = exerciseTip(n.tipExercise)?.let { n.tipExercise },
             tipEnergy = energyTip(n.tipVitality)?.let { n.tipVitality },
         )
@@ -48,6 +48,15 @@ object RecoveryModel {
             r.beat != null || r.hasTips || r.heartUsual != null || r.breathingUsual != null
         return r.takeIf { any }
     }
+
+    /**
+     * The usual heart rate. Nights stored before 0.1.533 can hold [NO_USUAL_HEART] without a usual beat interval: the
+     * watch's leftover of the first nights after a reset, not a rate.
+     */
+    private fun usualHeart(n: NightRow): Int? =
+        n.hrBaseline?.takeIf { it in 20..250 && !(it == NO_USUAL_HEART && n.beatBaselineMs == null) }
+
+    private const val NO_USUAL_HEART = 160
 
     /** Toward zero to one decimal: 3.47 is 3.4, -3.47 is -3.4. */
     fun cut(v: Float): Float = (if (v < 0) -1 else 1) * floor(abs(v) * 10f + 1e-4f) / 10f

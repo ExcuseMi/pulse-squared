@@ -55,6 +55,8 @@ object WatchResets {
     /** The names a watch's case and its last seen choices per alert ([alerts]) are kept under. */
     const val NAME = "case"
     private const val LAST_ALERTS = "alerts"
+    private const val LAST_VIBRATION = "vibration"
+    private const val VIBRATION_MODE = "notification_vibration_mode"
     private const val DONE = "done"
     private const val ALARMS_AT = "alarms_at"
 
@@ -237,7 +239,7 @@ object WatchResets {
         set(watch, null)
         closeDone(watch)
         askedAt -= watch; flaggedAt -= watch; alarmsAt -= watch
-        runCatching { store?.delete(watch, LAST_ALERTS); store?.delete(watch, ALARMS_AT) }
+        runCatching { store?.delete(watch, LAST_ALERTS); store?.delete(watch, LAST_VIBRATION); store?.delete(watch, ALARMS_AT) }
         loaded -= watch
         writtenAt.keys.removeAll { it.startsWith("$watch/") }
         Unit
@@ -260,6 +262,8 @@ object WatchResets {
      */
     fun seen(watch: String, changed: List<Change>, same: Map<String, Any>, from: From): Verdict {
         if (store == null || watch.isBlank()) return Verdict()
+        // Read now or written by the app: newer than the last 0x42 read ([callVibration]). Kept frames are not.
+        if (from != From.KEPT) ((changed.firstOrNull { it.key == VIBRATION_MODE }?.now ?: same[VIBRATION_MODE])?.let(::plain) as? String)?.let { keepVibration(watch, it) }
         return synchronized(lock) { judge(watch, changed.map { it.copy(old = it.old?.let(::plain), now = plain(it.now)) }, same, from) }
     }
 
@@ -692,6 +696,7 @@ object WatchResets {
         val st = store ?: return
         val now = alertsOf(frame) ?: return
         if (watch.isBlank()) return
+        vibrationOf(frame)?.let { keepVibration(watch, it) }
         synchronized(lock) {
             var c = of(watch)
             if (c != null && ALERTS in c.sent) set(watch, c.copy(sent = c.sent - ALERTS)).also { c = of(watch) }
@@ -707,7 +712,22 @@ object WatchResets {
     }
 
     /** Whether [watch] vibrates for a call as last read (0x42: the vibration mode, and in Custom the Call bit); null: not known. */
-    fun callVibration(watch: String): Boolean? = callVibration(valueNow(watch, "notification_vibration_mode") as? String, valueNow(watch, ALERTS) as? String)
+    fun callVibration(watch: String): Boolean? = callVibration(
+        // The newest the app saw or wrote, whichever page or check it was; else what the setting said before this was kept.
+        runCatching { store?.get(watch, LAST_VIBRATION)?.value }.getOrNull() ?: valueNow(watch, VIBRATION_MODE) as? String,
+        valueNow(watch, ALERTS) as? String)
+
+    private fun keepVibration(watch: String, mode: String) {
+        runCatching { store?.let { st -> if (st.get(watch, LAST_VIBRATION)?.value != mode) st.put(watch, LAST_VIBRATION, mode) } }
+    }
+
+    /** The vibration mode of a 0x42 [frame], in the words of [callVibration]; null: none. */
+    internal fun vibrationOf(frame: ByteArray): String? = when (org.avmedia.gshockapi.io.NotificationSoundCodec.parse(frame)?.vibrationMode) {
+        0 -> "off"
+        org.avmedia.gshockapi.io.NotificationSoundCodec.CUSTOM -> "custom_per_event"
+        2 -> "on"
+        else -> null
+    }
 
     /** As above from the kept [mode] and the choices per alert ([choices], [alertsOf]). Pure. */
     internal fun callVibration(mode: String?, choices: String?): Boolean? = when (mode) {

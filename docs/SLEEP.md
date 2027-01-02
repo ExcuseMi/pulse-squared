@@ -25,6 +25,8 @@ Marks: **[seen]** in the app's logs or on the watch, **[manual]** in Casio's man
 - Nightly Recharge needs at least 3 nights in the last 28 days, last night included. **[manual]**
 - **After a reset of the watch** the nights gave a score and times, while the rating, the recharge and the usual values were
   empty. **[seen]** The reset most likely cleared the earlier nights, so they come back after about 3 nights. **[likely]**
+- The sleep rating was back on the second night after the reset, with the recharge and the usual values still empty. **[seen]**
+- Without usual values the byte of the usual heart rate holds 160: a leftover, not a rate. The app leaves it out. **[seen]**
 
 ## Empty sleep items on the watch
 The Custom face has three: Sleep time, Sleep score and level, Sleep rating.

@@ -13,6 +13,7 @@ enum class WhileGuard(val log: String) {
     NOT_WORN("not worn lately, nothing is done"),
     NO_WATCH("no watch connected, checked again later"),
     NO_SETTING("this watch has none of its settings, nothing is done"),
+    NO_CONDITION("none of its cases has a condition yet, nothing is done"),
 }
 
 /**
@@ -39,6 +40,13 @@ data class WhileDecision(
  * changed by hand and holds until the case changes. "Leave as it is" writes nothing. Pure.
  */
 object WhileResolver {
+    /**
+     * [r] just made, with only cases that have no condition yet: nothing is done. Its Otherwise alone would undo what the
+     * person sets by hand, before they said when the routine is to do anything.
+     */
+    fun unfinished(r: WhileRoutine): WhileGuard? =
+        WhileGuard.NO_CONDITION.takeIf { r.cases.rules.isNotEmpty() && r.waiting.size == r.cases.rules.size }
+
     /** The case that holds at [s]; a case without a condition yet is passed over and not named ([WhileRoutine.waiting]). */
     fun pick(r: WhileRoutine, s: ConditionsSnapshot): Pick<Map<String, String>> {
         val skip = r.waiting

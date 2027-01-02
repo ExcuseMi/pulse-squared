@@ -49,9 +49,16 @@ class SearchIndexTest {
         for (p in SearchRegistry.pages) p.entries(c).let { e -> assertEquals(p.javaClass.simpleName, e.size, e.distinctBy { it.key + "@" + it.route }.size) }
     }
 
-    @Test fun whatTheAppChangesByItselfIsFoundByAutomatic() {
-        assertTrue(find("automatic watch face").any { it.key == "changing/face" })
-        assertTrue(find("automatisch wijzerplaat").any { it.key == "changing/face" })
+    /** A setting is found once by its name, at its own place: no second row of that name that starts a routine. */
+    @Test fun aSettingIsFoundOnceAndNotAsANewRoutine() {
+        for ((q, id) in listOf("Step reminder" to "step_reminder", "Hourly signal" to "hourly_signal")) {
+            val named = find(q).filter { it.title.equals(q, ignoreCase = true) }
+            assertTrue(q + named, named.any { it.key == SearchKeys.catalog(id) })
+            assertTrue(q + named, named.none { it.route == Screens.Routines.route })
+        }
+        assertTrue(find("Face").none { it.title == "Face" && it.route == Screens.Routines.route })
+        assertTrue(find("automatic").any { it.key == "routines/mine" })
+        assertTrue(find("automatisch").any { it.key == "routines/mine" })
     }
 
     @Test fun theTestNotificationIsOnTheWatchTab() {

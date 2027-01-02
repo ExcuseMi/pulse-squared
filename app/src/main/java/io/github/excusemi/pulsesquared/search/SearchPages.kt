@@ -80,7 +80,7 @@ abstract class SearchPage(vararg routes: String) {
 /** The pages that contribute, and the index of all of them for one watch. */
 object SearchRegistry {
     val pages: List<SearchPage> = listOf(
-        AppSettingsSearch, TroubleshootingSearch, AboutSearch, FreeDaysSearch, HomeWidgetSearch, RoutinesTabSearch, ChangingSearch,
+        AppSettingsSearch, TroubleshootingSearch, AboutSearch, FreeDaysSearch, HomeWidgetSearch, RoutinesTabSearch,
         WatchTabSearch, CatalogSearch, SleepTimesSearch, WatchSettingsSearch, TodaySearch, AlarmsSearch, WorkoutsSearch, PlacesSearch,
         ConnectionsSearch, MessagesSearch, PluginsSearch, MyRoutinesSearch, OnTheWatchSearch, ConditionsSearch, BuzzPatternsSearch, TestNotificationSearch,
         // Last: a row named as a setting elsewhere ("Notifications") leaves the setting its place in the results.

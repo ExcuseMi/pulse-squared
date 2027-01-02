@@ -69,12 +69,15 @@ internal object AndroidSignals : Signals {
         }
     }
 
-    /** Asks every Locale host to query the configurations of [activity] (with event data for an event). */
+    /**
+     * Asks the known host apps ([CompletionTarget.HOSTS]), and no other app, to query the configurations of [activity]
+     * (with event data for an event: the watch's values, so never a broadcast to the whole phone).
+     */
     private fun requestQuery(context: Context, activity: String, passThrough: Bundle?) {
         val intent = Intent(Protocol.ACTION_REQUEST_QUERY).putExtra(Protocol.EXTRA_ACTIVITY, activity)
         if (passThrough != null) intent.putExtra(Protocol.EXTRA_PASS_THROUGH, passThrough)
-        try {
-            context.sendBroadcast(intent)
+        for (target in CompletionTarget.HOSTS) try {
+            context.sendBroadcast(Intent(intent).setPackage(target))
         } catch (e: RuntimeException) {
             Timber.tag("tasker").w("request query not sent: %s", e.javaClass.simpleName)
         }

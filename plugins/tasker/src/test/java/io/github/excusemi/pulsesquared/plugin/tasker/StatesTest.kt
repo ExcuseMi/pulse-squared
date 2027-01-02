@@ -2,6 +2,7 @@ package io.github.excusemi.pulsesquared.plugin.tasker
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StatesTest {
@@ -25,6 +26,15 @@ class StatesTest {
         assertEquals(false, ask(EventKind.HR_ABOVE, 80).holds)
         assertEquals(true, ask(EventKind.STEP_GOAL).holds)
         assertEquals("72", ask(EventKind.HR_ABOVE, 80).variables[Vars.HR])
+    }
+
+    @Test fun anAnswerNeverHoldsTheWatchsId() {
+        host.values[a] = mapOf(ValueKeys.BATTERY to 15L, ValueKeys.HR to 72.0)
+        for (kind in EventKind.states) for (watch in listOf(WatchChoice.Connected, WatchChoice.Specific(a, "a"))) {
+            val v = ask(kind, 20, watch).variables
+            assertTrue("$kind", Vars.WATCH in v && Vars.WATCH_ID !in v && v.values.none { it.contains("AA:01") })
+            assertTrue("the edit screen names what comes", Vars.WATCH in Vars.ofState(kind) && Vars.WATCH_ID !in Vars.ofState(kind))
+        }
     }
 
     @Test fun noValueOrNoWatchIsUnknown() {

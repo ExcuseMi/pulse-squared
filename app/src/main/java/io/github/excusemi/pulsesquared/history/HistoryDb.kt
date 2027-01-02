@@ -246,7 +246,7 @@ abstract class HistoryDao {
         DayRow::class, HourRow::class, NightRow::class, WorkoutRow::class, WorkoutLapRow::class, WorkoutSampleRow::class, HrSlotRow::class,
         Spo2Row::class, RoutePointRow::class, MinuteDayRow::class,
     ],
-    version = 17, exportSchema = false,
+    version = 18, exportSchema = false,
 )
 abstract class HistoryDb : RoomDatabase() {
     abstract fun dao(): HistoryDao
@@ -391,13 +391,24 @@ abstract class HistoryDb : RoomDatabase() {
 
         /** Version 17 puts the stored step reminder times right ([remindersPutRight]); everything else is left as it is. */
         val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) = changeReminders(db) { _, times -> remindersPutRight(times) }
+        }
+
+        /** Version 18 moves the stored step reminder times from UTC to the phone's clock on their day ([remindersToLocal]); everything else is left as it is. */
+        val MIGRATION_17_18 = object : Migration(17, 18) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                val rows = mutableListOf<Pair<String, String>>()
-                db.query("SELECT date, stepReminders FROM day WHERE stepReminders IS NOT NULL").use { c ->
-                    while (c.moveToNext()) rows += c.getString(0) to c.getString(1)
-                }
-                for ((date, times) in rows) db.execSQL("UPDATE day SET stepReminders = ? WHERE date = ?", arrayOf<Any?>(remindersPutRight(times), date))
+                val zone = java.time.ZoneId.systemDefault()
+                changeReminders(db) { date, times -> remindersToLocal(date, times, zone) }
             }
+        }
+
+        /** Every day's stored step reminder times as [change] gives them (its date and its times). */
+        private fun changeReminders(db: SupportSQLiteDatabase, change: (String, String) -> String?) {
+            val rows = mutableListOf<Pair<String, String>>()
+            db.query("SELECT date, stepReminders FROM day WHERE stepReminders IS NOT NULL").use { c ->
+                while (c.moveToNext()) rows += c.getString(0) to c.getString(1)
+            }
+            for ((date, times) in rows) db.execSQL("UPDATE day SET stepReminders = ? WHERE date = ?", arrayOf<Any?>(change(date, times), date))
         }
 
         /** What [MIGRATION_6_7] does, for a given zone. */
@@ -413,7 +424,7 @@ abstract class HistoryDb : RoomDatabase() {
         }
 
         /** Every migration, oldest first: the app and the tests open the file with the same list. */
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
 
         private val instances = java.util.concurrent.ConcurrentHashMap<String, HistoryDb>()
 

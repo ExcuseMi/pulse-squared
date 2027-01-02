@@ -17,5 +17,6 @@ The Tasker plugin library (joaomgcd/TaskerPluginSample) is GPL-3.0, so it is not
 documented intents itself (Apache-2.0 like the repository).
 
 ## Security
-The edit screens and receivers are exported, as the contract needs: any app on the phone can send an action. Actions
+The edit screens and receivers are exported, as the contract needs: any app on the phone can send an action
+or ask whether a state holds (the answer names the watch, never its id). Event data goes only to the known host apps. Actions
 run only while the plugin is on, and only through the host's checks (declared controls, the watch's own settings).

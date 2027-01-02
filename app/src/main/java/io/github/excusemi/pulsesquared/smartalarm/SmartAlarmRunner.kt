@@ -268,6 +268,7 @@ object SmartAlarmRunner {
                 else io.github.excusemi.pulsesquared.wakeup.WakeUpStore(app).clearMorning(at, io.github.excusemi.pulsesquared.wakeup.MorningWhat.NOT_WRITTEN)
             }
             st.save(watch, s.copy(failed = failed))
+            if (managed) askCallVibration(e.catalog(), watch)
             if (run.factory) io.github.excusemi.pulsesquared.watchreset.WatchResets.alarmsReset(watch)
         }.onFailure {
             val read = WatchAlarmMapper.brokeOffReading(it is ReadFailed, run.writing)
@@ -283,6 +284,20 @@ object SmartAlarmRunner {
             AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: " +
                 WatchAlarmMapper.brokenCheckLine(read, reason, WatchAlarmMapper.brokenCause(run.noAnswer, linkLost, io.github.excusemi.pulsesquared.session.errorText(cause))))
         }
+    }
+
+    /**
+     * The wake-up alarm rings like a call only when the watch is known to vibrate for one
+     * ([io.github.excusemi.pulsesquared.wakeup.WakeUpRings.shortWhy]). Nobody may ever have opened its alerts in the app
+     * (an update from before the rings): asked once then, with a check of the alarms, and kept from there on.
+     */
+    private suspend fun askCallVibration(catalog: CatalogStore, watch: String) {
+        fun known() = io.github.excusemi.pulsesquared.watchreset.WatchResets.callVibration(watch)
+        if (known() != null) return
+        val setting = io.github.excusemi.pulsesquared.catalog.SettingsCatalog.find("notification_vibration_mode") ?: return
+        try { catalog.read(listOf(setting)) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { Timber.w(e, "Wake-up alarms: Call vibration not read") }
+        AppLog.log(LogSource.App, "Wake-up alarms${io.github.excusemi.pulsesquared.session.WatchLabel.suffix(io.github.excusemi.pulsesquared.watch.PerWatch.acting())}: " +
+            "the watch's Call vibration read for the ring: ${when (known()) { true -> "on"; false -> "off"; null -> "no answer, asked again with the next check" }}")
     }
 
     /**

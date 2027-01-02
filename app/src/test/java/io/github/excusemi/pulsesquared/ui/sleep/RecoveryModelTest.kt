@@ -54,6 +54,14 @@ class RecoveryModelTest {
         assertNull(r.charge)
     }
 
+    /** The first nights after a reset were stored with a usual heart rate of 160 and no usual beat interval. */
+    @Test fun theLeftoverOf160IsNoUsualHeartRate() {
+        assertNull(RecoveryModel.of(NightRow("d", hr = 54, hrBaseline = 160)))
+        assertNull(RecoveryModel.of(NightRow("d", hr = 54, hrv = 41, hrBaseline = 160))!!.heartUsual)
+        assertEquals(160, RecoveryModel.of(NightRow("d", hr = 158, hrBaseline = 160, beatBaselineMs = 375))!!.heartUsual)
+        assertEquals(53, RecoveryModel.of(NightRow("d", hr = 54, hrBaseline = 53))!!.heartUsual)
+    }
+
     /** A breathing baseline of 0 is no baseline yet: not "usual 0.0 /min", and alone it makes no section. */
     @Test fun aBreathingBaselineOf0IsNone() {
         assertNull(RecoveryModel.of(NightRow("d", breathingBaseline = 0f)))

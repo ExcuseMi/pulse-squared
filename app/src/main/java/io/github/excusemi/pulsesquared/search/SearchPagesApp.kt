@@ -119,7 +119,9 @@ object RoutinesTabSearch : SearchPage(Screens.Routines.route) {
     override fun entries(c: SearchContext): List<SearchEntry> {
         val r = Screens.Routines.route
         return listOf(
-            entry("routines/mine", c.s(R.string.rt_my_routines), c.s(R.string.rt_routines_none), c.routines(), r, r, icon = SearchIcon.PAGE),
+            entry("routines/mine", c.s(R.string.rt_my_routines), c.s(R.string.rt_routines_none), c.routines(), r, r, icon = SearchIcon.PAGE,
+                // What the app changes by itself is a routine; a setting itself is found once, at its own place.
+                words = listOf("automatic", "automatically", "automatisch", "vanzelf", "von selbst")),
             // Phone notifications on the watch are routines: the hit opens the Routines tab, where their idea is.
             entry("routines/phone_notifications", c.s(R.string.rt_sg_phone), c.s(R.string.rt_sg_phone_about), c.routines(), r, r, block = "routines/mine",
                 icon = SearchIcon.PAGE, words = listOf(c.s(R.string.rt_notifications))),
@@ -164,22 +166,6 @@ object TestNotificationSearch : SearchPage(Screens.TestNotification.route) {
         return listOf(
             entry("testnotif/type", c.s(R.string.testnotif_type), null, p, r, words = listOf(c.s(R.string.testnotif_title))),
             entry("testnotif/pattern", c.s(R.string.bz_pattern), null, p, r, words = listOf(c.s(R.string.testnotif_title), c.s(R.string.bz_title))),
-        )
-    }
-}
-
-/** What the app changes on the watch by itself: listed under the routines on the Routines tab. */
-object ChangingSearch : SearchPage(Screens.Routines.route) {
-    override fun entries(c: SearchContext): List<SearchEntry> {
-        val p = c.routines()
-        val r = Screens.Routines.route
-        val caps = c.watch.caps
-        // The app does it by itself: "automatic watch face".
-        val words = listOf("automatic", "automatically", "automatisch", "vanzelf", "von selbst")
-        return listOfNotNull(
-            entry("changing/face", c.s(R.string.auto_face), null, p, r, Screens.Routines.route, words = words),
-            entry("changing/step", c.s(R.string.auto_step_reminder), null, p, r, Screens.Routines.route, words = words).takeIf { caps.health },
-            entry("changing/hourly", c.s(R.string.auto_hourly_signal), null, p, r, Screens.Routines.route, words = words),
         )
     }
 }

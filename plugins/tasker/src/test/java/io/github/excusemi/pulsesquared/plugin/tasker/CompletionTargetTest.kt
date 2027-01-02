@@ -23,6 +23,16 @@ class CompletionTargetTest {
         assertEquals(CompletionTarget.HOSTS.toList(), CompletionTarget.hosts(null, null))
     }
 
+    /** The event data holds the watch's values: every broadcast of the plugin names the app it is for. */
+    @Test fun noBroadcastGoesToTheWholePhone() {
+        val src = File("src/main/java").walk().filter { it.extension == "kt" }.associate { it.name to it.readText() }
+        assertTrue(src.getValue("Bridge.kt").contains("for (target in CompletionTarget.HOSTS) try {\n            context.sendBroadcast(Intent(intent).setPackage(target))"))
+        val sends = src.values.flatMap { it.lines() }.filter { "sendBroadcast(" in it }.map { it.trim() }
+        // The third, a task to run, has its package set where the intent is made.
+        assertEquals(sends.toString(), 1, sends.count { "setPackage(" !in it })
+        assertTrue(src.getValue("Bridge.kt").contains(".setPackage(request.target)"))
+    }
+
     @Test fun theReceiverSetsThePackageAndSendsNothingWhenOff() {
         val src = File("src/main/java/io/github/excusemi/pulsesquared/plugin/tasker/Receivers.kt").readText()
         assertTrue(src.contains("if (off) return@launch"))

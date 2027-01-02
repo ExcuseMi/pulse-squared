@@ -16,7 +16,7 @@ import java.time.Instant
  * What Tasker gets from two watches: the events with their variables, the answers to every state, and the watch each
  * action goes to, compared with src/test/resources/recorded/tasker.txt. The recording was made with the plugin reading
  * the app's state through the old getters; reading the same state from the context must give exactly the same.
- * UPDATE_GOLDEN=1 writes it anew.
+ * Since 0.1.533 an answer to a state leaves out the watch's id; the rest is as it was. UPDATE_GOLDEN=1 writes it anew.
  */
 class RecordedOutputTest {
     private class Recorded : Signals {

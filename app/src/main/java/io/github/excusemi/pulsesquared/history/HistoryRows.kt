@@ -237,6 +237,18 @@ internal fun remindersPutRight(stored: String?): String? =
         ?.map { t -> t.split(':').takeIf { it.size == 2 }?.let { (a, b) -> "$b:$a" }?.takeIf { io.github.excusemi.pulsesquared.utils.HhMm.minutes(it) != null } ?: t }
         ?.distinct()?.sorted()?.joinToString(",")?.ifEmpty { null }
 
+/**
+ * Step reminder times stored before version 18, in UTC as the watch keeps them, as the local times of their day [date] in
+ * [zone]: the same conversion a read makes now, so a later read of the day gives equal times. What is no time or has no
+ * readable date stays as it is. Only for what is known to be from before, after [remindersPutRight] where that is due too.
+ */
+internal fun remindersToLocal(date: String, stored: String?, zone: java.time.ZoneId): String? {
+    val day = runCatching { java.time.LocalDate.parse(date) }.getOrNull() ?: return stored
+    return stored?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+        ?.map { t -> runCatching { java.time.LocalTime.parse(t) }.getOrNull()?.let { org.avmedia.gshockapi.io.H5600CurrentValues.localTime(it, day, zone).toString() } ?: t }
+        ?.distinct()?.sorted()?.joinToString(",")?.ifEmpty { null }
+}
+
 /** The step reminder times of two reads of a day together: a later read of the day holds the earlier ones too, but a lost one stays. */
 private fun reminders(a: String?, b: String?): String? =
     listOfNotNull(a, b).flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }.distinct().sorted()

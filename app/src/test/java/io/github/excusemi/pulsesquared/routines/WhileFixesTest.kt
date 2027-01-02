@@ -47,6 +47,17 @@ class WhileFixesTest {
         assertTrue(WhileRules.neverWins(r).isEmpty())
     }
 
+    // Just made, no condition picked yet: its Otherwise alone must not undo what the person sets by hand.
+    @Test fun aRoutineWithoutAnyConditionYetDoesNothing() {
+        fun step(vararg rules: Rule) = WhileRoutine("w4", "Step reminder", listOf("step_reminder"),
+            ValueRules(rules.map { ValueRule(mapOf("step_reminder" to "on"), it) }, mapOf("step_reminder" to "off")), on = true)
+        assertEquals(WhileGuard.NO_CONDITION, WhileResolver.unfinished(step(Rule(emptyList()))))
+        assertEquals(WhileGuard.NO_CONDITION, WhileResolver.unfinished(step(Rule(emptyList()), Rule(emptyList()))))
+        // One case with a condition is enough; without any case Otherwise is what was chosen: always.
+        assertNull(WhileResolver.unfinished(step(Rule(emptyList()), asleep)))
+        assertNull(WhileResolver.unfinished(step()))
+    }
+
     // A face routine's other settings are the While runner's; a setting a When rule switches is left out.
     @Test fun theRunnerWritesWhatIsItsOwn() {
         val face = WhileRoutine(WhileRoutine.FACE, "Watch face", FaceRoutine.SETS + "auto_light", ValueRules(emptyList(), emptyMap()), on = true)

@@ -562,11 +562,12 @@ class WakeUpRingsTest {
         assertEquals(1, org.avmedia.gshockapi.NotificationType.PHONE_CALL_URGENT.value)
     }
 
-    @Test fun onlyTheTestingBuildRings() {
+    @Test fun everyBuildRingsAndEndsATransferTheSameWay() {
         fun flavor(dir: String) = File("src/$dir/java/io/github/excusemi/pulsesquared/flavor/Flavor.kt").readText()
-        assertTrue("const val WAKE_UP_RINGS = true" in flavor("testing"))
-        assertTrue("const val WAKE_UP_RINGS = false" in flavor("github"))
-        assertTrue("const val WAKE_UP_RINGS = false" in flavor("foss"))
+        for (build in listOf("testing", "github", "foss")) {
+            assertTrue(build, "const val WAKE_UP_RINGS = true" in flavor(build))
+            assertTrue(build, "const val FULL_TRANSFER_CLOSE = true" in flavor(build))
+        }
         val using = File("src/main/java/io/github/excusemi/pulsesquared/wakeup/WatchWakeUpBuzz.kt").readText().substringAfter("private fun ringsOn(")
         assertTrue("on = io.github.excusemi.pulsesquared.flavor.Flavor.WAKE_UP_RINGS" in using)
         // A build without them never makes the rings' way: its alarm is the short loop as it was, no state read, no line.

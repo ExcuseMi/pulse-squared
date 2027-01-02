@@ -155,6 +155,18 @@ class CategoryScreenshotTest : ScreenshotTest() {
         composeRule.onNodeWithText(str(io.github.excusemi.pulsesquared.R.string.when_title)).assertDoesNotExist()
     }
 
+    /** A routine that is off sets nothing: no button that leads away from the switch. */
+    @Test fun aRoutineThatIsOffHasNoButtonOnTheRow() {
+        val subject = io.github.excusemi.pulsesquared.ui.routines.RoutineSubject.STEP
+        fun routine(on: Boolean) = io.github.excusemi.pulsesquared.routines.WhileRoutine("w4", "Step reminder", listOf("step_reminder"), io.github.excusemi.pulsesquared.conditions.ValueRules(emptyList(), mapOf("step_reminder" to "off")), on)
+        val on = androidx.compose.runtime.mutableStateOf(true)
+        composeRule.setContent { io.github.excusemi.pulsesquared.ui.routines.RoutineButtonContent(io.github.excusemi.pulsesquared.ui.routines.RoutineSectionUi(subject, true, routine(on.value))) }
+        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routines.routineButtonTag(subject)).assertExists()
+        on.value = false
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(io.github.excusemi.pulsesquared.ui.routines.routineButtonTag(subject)).assertDoesNotExist()
+    }
+
     @Test fun theStepReminderSaysItsRoutineAndTheRowOpensIt() {
         val opened = mutableListOf<String>()
         composeRule.setContent { healthPage(rules = true) { opened += it }() }

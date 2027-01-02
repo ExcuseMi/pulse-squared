@@ -147,7 +147,7 @@ private fun EditActivity.EventEditor(watches: List<PairedWatch>, state: Boolean)
     val t = threshold.toLongOrNull()
     Button(onClick = {
         val c = EventConfig(kind, watch, if (unit != null) t else null, state)
-        save(c.toMap(), c.blurb(::tr), Vars.of(kind), waits = false)
+        save(c.toMap(), c.blurb(::tr), if (state) Vars.ofState(kind) else Vars.of(kind), waits = false)
     }, enabled = unit == null || t != null) { Text(tr("save")) }
 }
 

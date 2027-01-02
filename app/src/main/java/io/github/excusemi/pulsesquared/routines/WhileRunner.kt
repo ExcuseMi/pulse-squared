@@ -220,7 +220,7 @@ object WhileRunner {
                 val settings = kept.mapNotNull(visible)
                 // The face's runner does the face: nothing else here is no "nothing is done".
                 if (face && settings.isEmpty()) return@forEach
-                val guard = (if (settings.isEmpty()) WhileGuard.NO_SETTING else null) ?: placeGuard(c, r) ?: wornGuard(c, r, caps)
+                val guard = (if (settings.isEmpty()) WhileGuard.NO_SETTING else null) ?: WhileResolver.unfinished(r) ?: placeGuard(c, r) ?: wornGuard(c, r, caps)
                 if (guard != null) {
                     // The moved light keeps its words of before.
                     val words = if (guard == WhileGuard.NO_SETTING && r.id == WhileRoutine.LIGHT) "this watch has no auto light setting, nothing is done" else guard.log
@@ -272,6 +272,8 @@ object WhileRunner {
         }
         lastRead[readKey] = nowMs
         val held = catalog.read(settings).mapValues { (_, v) -> v?.let(SettingValue::encode) }
+        // Turned off, changed or removed while the watch was read: this check is of a routine that is no more; a changed one has its own.
+        if (st.all(watch).none { it == full }) return
         val decided = WhileResolver.decide(r, pick, held, last)
         // Kept by hand until tomorrow ([HandKeep]): not written; counted as set, so after that it waits for the next case.
         val handKept = decided.writes.keys.filter { HandKeep.kept(c, watch, it) }

@@ -25,6 +25,9 @@ data class HistorySnapshot(
     /** The rows of an export from before version 17 of the history, its step reminder times put right ([remindersPutRight]). */
     fun remindersPutRight(): HistorySnapshot = copy(days = days.map { it.copy(stepReminders = remindersPutRight(it.stepReminders)) })
 
+    /** The rows of an export from before version 18 of the history, its step reminder times moved from UTC to [zone] ([remindersToLocal]). */
+    fun remindersToLocal(zone: java.time.ZoneId): HistorySnapshot = copy(days = days.map { it.copy(stepReminders = remindersToLocal(it.date, it.stepReminders, zone)) })
+
     /** Every row. */
     fun rowCount(): Int = days.size + hours.size + nights.size + hrSlots.size + spo2.size + workouts.size + laps.size + samples.size + routePoints.size + minuteDays.size
 

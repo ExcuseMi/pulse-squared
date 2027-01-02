@@ -8,7 +8,7 @@ import io.github.excusemi.pulsesquared.plugin.api.WatchValues
 
 /** Tasker states: whether a state configuration holds now, from the app's state. */
 object States {
-    /** The answer to a state query: null = unknown (no watch, no value yet); [variables] as for the event. */
+    /** The answer to a state query: null = unknown (no watch, no value yet); [variables] as for the event, without the watch's id. */
     data class Answer(val holds: Boolean?, val variables: Map<String, String>)
 
     /** [config] against the app's state as the context holds it ([catalog] types its list values). */
@@ -27,7 +27,8 @@ object States {
         val hr = whole(v[ValueKeys.HR])
         val battery = whole(v[ValueKeys.BATTERY])
         val vars = buildMap {
-            put(Vars.WATCH, target.name); put(Vars.WATCH_ID, target.id.key)
+            // Not the watch's id: any app can ask, and the id holds the Bluetooth address.
+            put(Vars.WATCH, target.name)
             steps?.let { put(Vars.STEPS, it.toString()) }
             goal?.let { put(Vars.STEP_GOAL, it.toString()) }
             hr?.let { put(Vars.HR, it.toString()) }

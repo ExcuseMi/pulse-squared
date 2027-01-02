@@ -291,6 +291,34 @@ class WatchResetsTest {
         assertEquals(State.DONE, WatchResets.items(w).first { it.key == WatchResets.ALERTS }.state)
     }
 
+    /** Any read of 0x42 (the Alerts page's too) tells whether a call vibrates, also after a restart; the newest goes first. */
+    @Test fun theLastAlertsReadTellsWhetherACallVibrates() {
+        fun frame(hex: String) = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        assertEquals(null, WatchResets.callVibration(w))
+        WatchResets.alerts(w, frame("4205FF7FFF7F"))
+        assertEquals(true, WatchResets.callVibration(w))
+        // The same choices per alert, the vibration off; then Custom without the call.
+        WatchResets.alerts(w, frame("4201FF7FFF7F"))
+        assertEquals(false, WatchResets.callVibration(w))
+        WatchResets.alerts(w, frame("4205FF7FFE7F"))
+        assertEquals(false, WatchResets.callVibration(w))
+        WatchResets.alerts(w, frame("4209FF7FFE7F"))
+        assertEquals(true, WatchResets.callVibration(w))
+        install()
+        assertEquals(true, WatchResets.callVibration(w))
+        WatchFacts.settingsSeen(w, mapOf("notification_vibration_mode" to "off"))
+        assertEquals(false, WatchResets.callVibration(w))
+        // The newest wins, whichever way it came: a page's read after the setting's own value, then a write.
+        WatchResets.alerts(w, frame("4205FF7FFF7F"))
+        assertEquals(true, WatchResets.callVibration(w))
+        WatchFacts.settingsWritten(w, mapOf("notification_vibration_mode" to "on"))
+        WatchResets.alerts(w, frame("4201FF7FFF7F"))
+        assertEquals(false, WatchResets.callVibration(w))
+        WatchFacts.settingsWritten(w, mapOf("notification_vibration_mode" to "on"))
+        assertEquals(true, WatchResets.callVibration(w))
+        WatchResets.forget(w)
+    }
+
     /** The order and the pace of a real reset, with made-up values: light, sound, face, heart rate, and the profile a quarter later. */
     @Test fun theSequenceOfARealReset() {
         WatchFacts.settingsSeen(w, mapOf("notification_vibration_mode" to "off", "watch_face" to "face2", "custom_slot" to "steps", "wake_time" to "07:10", "bedtime" to "23:20", "breathing_minutes" to 5))

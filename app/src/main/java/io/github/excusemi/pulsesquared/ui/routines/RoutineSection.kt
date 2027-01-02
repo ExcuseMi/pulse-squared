@@ -70,11 +70,11 @@ data class RoutineSectionUi(
 /** The routine button of [s]'s setting row. */
 fun routineButtonTag(s: RoutineSubject) = "routine-button:" + s.name
 
-/** The small routine button on a setting's row: there only while a routine sets the setting; it opens that routine. */
+/** The small routine button on a setting's row: there only while a routine that is on sets the setting; it opens that routine. */
 @Composable
 fun RoutineButtonContent(ui: RoutineSectionUi, onOpen: (String) -> Unit = {}) {
     val owner = ui.owner
-    if (!ui.available || owner == null) return
+    if (!ui.available || owner == null || !owner.on) return
     IconButton(onClick = { onOpen(owner.id) }, modifier = Modifier.testTag(routineButtonTag(ui.subject))) {
         Icon(Icons.Filled.AutoMode, contentDescription = stringResource(R.string.wr_routine_button), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }

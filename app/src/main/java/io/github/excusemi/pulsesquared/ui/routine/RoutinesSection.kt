@@ -89,15 +89,13 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
     var closed by rememberSaveable { mutableStateOf(RoutineGroupsClosed.read(context)) }
     var newOpen by rememberSaveable { mutableStateOf(false) }
     var ideasOpen by rememberSaveable { mutableStateOf(false) }
-    var newWhile by rememberSaveable { mutableStateOf<String?>(null) }
     val say = env?.let { rememberSay(it) }
-    // A search result for an idea, or for a setting no routine keeps yet, opens the sheet where it is made.
+    // A search result for an idea opens the sheet where it is made.
     val target by io.github.excusemi.pulsesquared.search.SearchFocus.target.collectAsState()
     androidx.compose.runtime.LaunchedEffect(target?.key, env != null) {
         val key = target?.key?.takeIf { env != null && io.github.excusemi.pulsesquared.search.SearchFocus.now() != null } ?: return@LaunchedEffect
         when (key) {
             in SEARCH_IDEAS -> ideasOpen = true
-            in SEARCH_KEPT -> newWhile = SEARCH_KEPT[key]
             else -> return@LaunchedEffect
         }
         io.github.excusemi.pulsesquared.search.SearchFocus.done(key)
@@ -161,8 +159,6 @@ fun RoutineRowsSection(rows: List<RoutineRow>, env: RoutinePageEnv?, links: Rout
             modifier = Modifier.testTag(ROUTINES_SENT_TAG)),
     ) + more)
     if (newOpen && env != null && say != null) NewRoutineSheet(env, say, { newOpen = false; links.create(it) }, { newOpen = false; links.createWhile(it) }, { newOpen = false; links.openWhile(it) }) { newOpen = false }
-    // The setting looked for is ticked, so its group is open; one that a routine keeps already says which.
-    newWhile?.let { s -> if (env != null) KeptSettingsSheet(env, listOf(s).filter { id -> env.settings.any { it.setting.id == id } }, { newWhile = null; links.createWhile(it) }, { newWhile = null; links.openWhile(it) }) { newWhile = null } }
     if (ideasOpen && say != null) SuggestionsSheet(stringResource(R.string.rp_ideas_title), suggestions, taken, say, { ideasOpen = false; links.take(it) },
         plugins = links.addPlugin?.let { add -> { IdeasFromPlugins { ideasOpen = false; add() } } }) { ideasOpen = false }
 }
@@ -191,9 +187,6 @@ private fun KeptSettingsSheet(env: RoutinePageEnv, picked: List<String>, onDone:
 
 /** The search results that are ideas ([io.github.excusemi.pulsesquared.search.RoutinesSearch]): they open Ideas. */
 private val SEARCH_IDEAS = setOf("routines/calls", "routines/find_phone", "routines/phone_notifications")
-
-/** What a routine keeps a certain way ([io.github.excusemi.pulsesquared.search.ChangingSearch]): they open its choice of settings. */
-private val SEARCH_KEPT = mapOf("changing/face" to "watch_face", "changing/step" to "step_reminder", "changing/hourly" to "hourly_signal")
 
 /** The Routines page's closed groups (their ids), kept across visits and restarts. */
 object RoutineGroupsClosed {

@@ -246,7 +246,7 @@ abstract class HistoryDao {
         DayRow::class, HourRow::class, NightRow::class, WorkoutRow::class, WorkoutLapRow::class, WorkoutSampleRow::class, HrSlotRow::class,
         Spo2Row::class, RoutePointRow::class, MinuteDayRow::class,
     ],
-    version = 16, exportSchema = false,
+    version = 17, exportSchema = false,
 )
 abstract class HistoryDb : RoomDatabase() {
     abstract fun dao(): HistoryDao
@@ -389,6 +389,17 @@ abstract class HistoryDb : RoomDatabase() {
             }
         }
 
+        /** Version 17 puts the stored step reminder times right ([remindersPutRight]); everything else is left as it is. */
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val rows = mutableListOf<Pair<String, String>>()
+                db.query("SELECT date, stepReminders FROM day WHERE stepReminders IS NOT NULL").use { c ->
+                    while (c.moveToNext()) rows += c.getString(0) to c.getString(1)
+                }
+                for ((date, times) in rows) db.execSQL("UPDATE day SET stepReminders = ? WHERE date = ?", arrayOf<Any?>(remindersPutRight(times), date))
+            }
+        }
+
         /** What [MIGRATION_6_7] does, for a given zone. */
         fun nightsToLocal(db: SupportSQLiteDatabase, zone: java.time.ZoneId) {
             val rows = mutableListOf<NightRow>()
@@ -402,7 +413,7 @@ abstract class HistoryDb : RoomDatabase() {
         }
 
         /** Every migration, oldest first: the app and the tests open the file with the same list. */
-        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
+        val MIGRATIONS = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
 
         private val instances = java.util.concurrent.ConcurrentHashMap<String, HistoryDb>()
 

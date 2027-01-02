@@ -22,6 +22,9 @@ data class HistorySnapshot(
         return workouts.map { w -> WorkoutBatch(w, lapsOf[w.startMs to w.sport].orEmpty(), samplesOf[w.startMs to w.sport].orEmpty()) }
     }
 
+    /** The rows of an export from before version 17 of the history, its step reminder times put right ([remindersPutRight]). */
+    fun remindersPutRight(): HistorySnapshot = copy(days = days.map { it.copy(stepReminders = remindersPutRight(it.stepReminders)) })
+
     /** Every row. */
     fun rowCount(): Int = days.size + hours.size + nights.size + hrSlots.size + spo2.size + workouts.size + laps.size + samples.size + routePoints.size + minuteDays.size
 

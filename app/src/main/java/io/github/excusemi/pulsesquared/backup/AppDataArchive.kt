@@ -96,7 +96,8 @@ sealed interface ArchiveRead {
  * refuses a newer file instead of guessing. Android-free.
  */
 object AppDataArchive {
-    const val FORMAT = 1
+    /** 2: the history's step reminder times are right; in a file of format 1 each has its hour and minute swapped. */
+    const val FORMAT = 2
     const val MIME = "application/zip"
     private const val MANIFEST = "manifest.json"
     private const val SETTINGS = "settings.json"
@@ -217,10 +218,12 @@ object AppDataArchive {
             return ArchiveRead.NotOurs
         }
         val m = manifest?.takeIf { it.format in 1..FORMAT && it.watches != null } ?: return ArchiveRead.NotOurs
+        // An older file's step reminder times are put right here, once: what is read is this format.
+        val rows = if (m.format < 2) history.mapValues { (_, s) -> s.remindersPutRight() } else history
         // A manifest written by hand can leave out what the app always writes: Gson then gives null where Kotlin says never.
         @Suppress("USELESS_ELVIS")
-        val whole = m.copy(app = m.app ?: "", leftOut = m.leftOut.orEmpty(), secretPrefs = m.secretPrefs ?: emptyMap())
-        return ArchiveRead.Ok(AppDataContent(whole, settings, history, prefs, stores, food, places, secretPrefs = secretPrefs, routines = routines))
+        val whole = m.copy(format = FORMAT, app = m.app ?: "", leftOut = m.leftOut.orEmpty(), secretPrefs = m.secretPrefs ?: emptyMap())
+        return ArchiveRead.Ok(AppDataContent(whole, settings, rows, prefs, stores, food, places, secretPrefs = secretPrefs, routines = routines))
     }
 
     /** JSON can leave a list out: Gson then gives null where Kotlin says never. */

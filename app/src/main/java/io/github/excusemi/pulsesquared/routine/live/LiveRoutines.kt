@@ -63,7 +63,9 @@ object LiveRoutines {
     @Volatile private var built: Built? = null
 
     /** Set once the hub started the plugins and the registry was refreshed after it ([awaitProviders]). */
-    @Volatile private var providersReady = false
+    /** The engine whose providers are marked ready: a mark that comes after a test's reset counts for no other engine. */
+    @Volatile private var readyEngine: RoutineEngine? = null
+    private val providersReady: Boolean get() = readyEngine.let { it != null && it === engineRef }
     @Volatile private var marking: Job? = null
     @Volatile private var timer: Job? = null
 
@@ -184,7 +186,7 @@ object LiveRoutines {
     internal fun resetForTest() {
         scope.coroutineContext.cancelChildren()
         engineRef = null; envRef = null; app = null; built = null; events = null; marking = null; timer = null
-        providersReady = false
+        readyEngine = null
         listening.value = false
         fed.clear()
     }
@@ -208,10 +210,11 @@ object LiveRoutines {
         val job = synchronized(this) {
             marking ?: scope.launch {
                 runCatching {
-                    engineRef?.providersReady {
+                    val engine = engineRef
+                    engine?.providersReady {
                         runCatching { ProviderRegistry.app.refresh() }
                         built = null
-                        providersReady = true
+                        readyEngine = engine
                     }
                     publishCalendar(c)
                     // The plugins' params are known now: their steps' older alert ids too.

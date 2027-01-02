@@ -13,6 +13,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import org.avmedia.gshockapi.AppNotification
 import org.avmedia.gshockapi.NotificationType
@@ -74,12 +75,26 @@ class CallDuringReadTest {
             return d + listOf(crc and 0xFF, crc shr 8)
         }
 
+        private inner class Answer(val source: UUID, val bytes: List<Int>)
+        private val answers = java.util.concurrent.ConcurrentSkipListMap<Pair<Long, Int>, Answer>(compareBy({ it.first }, { it.second }))
+        private val answered = java.util.concurrent.atomic.AtomicInteger()
+        private val inOrder = kotlinx.coroutines.sync.Mutex()
+
+        /** An answer [ms] from now. They arrive in the order they are due, as over the air, also on a busy machine. */
         private fun from(source: UUID, bytes: List<Int>, ms: Long = 5) {
+            val at = System.nanoTime() / 1_000_000 + ms
+            answers[at to answered.incrementAndGet()] = Answer(source, bytes)
             scope.launch {
                 delay(ms)
-                val b = ByteArray(bytes.size) { bytes[it].toByte() }
-                link.onNotification(source, b)
-                link.dispatcher.onReceived("0x" + FakeWatch.hex(b), source = source)
+                inOrder.withLock {
+                    while (true) {
+                        val next = answers.firstEntry()?.takeIf { it.key.first <= at } ?: break
+                        answers.remove(next.key)
+                        val b = ByteArray(next.value.bytes.size) { next.value.bytes[it].toByte() }
+                        link.onNotification(next.value.source, b)
+                        link.dispatcher.onReceived("0x" + FakeWatch.hex(b), source = next.value.source)
+                    }
+                }
             }
         }
         private fun convoy(vararg b: Int) = from(CasioConstants.CASIO_CONVOY_CHARACTERISTIC_UUID, b.toList())
@@ -110,12 +125,11 @@ class CallDuringReadTest {
                         f[0] == 0 -> block(0)
                     }
                     f[0] == 0 && f[1] == 0x1C -> { onSession(); drsp(*f.toIntArray(), ms = echoMs) }
-                    // A group header without a workout: 256 bytes, its checksum, the sector's end, all sent.
+                    // A group header without a workout: 256 bytes, its checksum, all sent. A watch sends no sector's end (07 1D) here.
                     f[0] == 0 && f[1] == 0x1D -> {
                         from(CasioConstants.CASIO_CONVOY_CHARACTERISTIC_UUID, listOf(5) + withCrc(List(256) { 0xFF }))
-                        drsp(0x07, 0x1D, 0, 0, 0, 0, 0, ms = 15)
+                        drsp(0x09, 0x1D, 0, 0, 0, 0, 0, ms = 15)
                     }
-                    f[0] == 7 && f[1] == 0x1D -> drsp(0x09, 0x1D, 0, 0, 0, 0, 0)
                 }
                 WatchChannel.CONVOY -> when {
                     f.size == 3 -> scope.launch {

@@ -566,7 +566,9 @@ class HomeWidgetTest {
     private fun sign(id: Int): Boolean? {
         val v = shadowOf(manager).getViewFor(id)
         val shown = listOf(R.id.widget_link, R.id.widget_link_small).map { v.findViewById<android.widget.ImageView>(it) }.singleOrNull { it.visibility == android.view.View.VISIBLE } ?: return null
-        return when (shadowOf(shown.drawable).createdFromResId) {
+        // Being drawn on another thread right now: shown already, its picture not set yet.
+        val picture = shown.drawable ?: return null
+        return when (shadowOf(picture).createdFromResId) {
             R.drawable.ic_widget_link -> true
             R.drawable.ic_widget_link_off -> false
             else -> error("another picture")

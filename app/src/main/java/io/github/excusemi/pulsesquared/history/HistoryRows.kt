@@ -227,6 +227,16 @@ data class NightRow(
     }
 }
 
+/**
+ * Step reminder times stored before version 17, each with its hour and minute the wrong way round ("03:18" for 18:03),
+ * put right. Every one of them is a time that way too; anything else stays as it is. Only for what is known to be from
+ * before: done twice it is wrong again.
+ */
+internal fun remindersPutRight(stored: String?): String? =
+    stored?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+        ?.map { t -> t.split(':').takeIf { it.size == 2 }?.let { (a, b) -> "$b:$a" }?.takeIf { io.github.excusemi.pulsesquared.utils.HhMm.minutes(it) != null } ?: t }
+        ?.distinct()?.sorted()?.joinToString(",")?.ifEmpty { null }
+
 /** The step reminder times of two reads of a day together: a later read of the day holds the earlier ones too, but a lost one stays. */
 private fun reminders(a: String?, b: String?): String? =
     listOfNotNull(a, b).flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
